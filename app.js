@@ -932,6 +932,7 @@
     pts: [],
     pinnedIdx: -1,
     hoverIdx: -1,
+    isLocked: false,
     layout: null,
   };
 
@@ -1022,7 +1023,9 @@
     const jumpBtn = hasArchiveDay
       ? `<button type="button" class="date-step-btn js-trend-jump-date" data-date="${escapeHtml(artDate)}">${artDate} 지면 보기 →</button>`
       : "";
-    const statusLabel = trendState.hoverIdx >= 0 ? "미리보기 중 (클릭 시 고정)" : "고정된 날짜 (그래프 위 마우스 이동 시 탐색)";
+    const statusHtml = trendState.isLocked
+      ? `<button type="button" class="trend-pin-badge js-trend-unlock" title="클릭하거나 그래프를 다시 클릭하면 마우스 추적이 재개됩니다">🔒 고정됨 · 해제 ✕</button>`
+      : `<span class="trend-pin-hint">${trendState.hoverIdx >= 0 ? "미리보기 (클릭 시 고정)" : "그래프 위 마우스로 탐색 (클릭 시 고정)"}</span>`;
 
     elTrendInspector.innerHTML = `
       <div class="trend-inspector-head">
@@ -1037,7 +1040,7 @@
           <span class="trend-score-chip"><strong>사회</strong> ${pt.dom}</span>
         </div>
         <div class="trend-inspector-actions">
-          <span class="trend-pin-hint">${statusLabel}</span>
+          ${statusHtml}
           ${jumpBtn}
         </div>
       </div>
@@ -1062,6 +1065,12 @@
     if (vLine) {
       vLine.setAttribute("x1", x.toFixed(1));
       vLine.setAttribute("x2", x.toFixed(1));
+      vLine.setAttribute("stroke-width", trendState.isLocked ? "1.6" : "1");
+      if (trendState.isLocked) {
+        vLine.removeAttribute("stroke-dasharray");
+      } else {
+        vLine.setAttribute("stroke-dasharray", "3 2");
+      }
       vLine.setAttribute("opacity", "1");
     }
     for (const s of TREND_SERIES) {
@@ -1186,8 +1195,8 @@
       `<line id="trendCrossLine" x1="0" y1="${PAD_T}" x2="0" y2="${H - PAD_B}" stroke="#111111" stroke-width="1" stroke-dasharray="3 2" opacity="0" />` +
       `${dotsSvg}`;
 
-    const activeIdx = trendState.hoverIdx >= 0 ? trendState.hoverIdx : trendState.pinnedIdx;
-    updateTrendCrosshair(activeIdx, trendState.hoverIdx >= 0);
+    const activeIdx = trendState.isLocked ? trendState.pinnedIdx : (trendState.hoverIdx >= 0 ? trendState.hoverIdx : trendState.pinnedIdx);
+    updateTrendCrosshair(activeIdx, trendState.isLocked || trendState.hoverIdx >= 0);
     renderTrendInspector(activeIdx);
 
     if (typeof preserveAnchorRatio === "number") {
@@ -1212,6 +1221,7 @@
     }
     trendState.pts = filtered;
     trendState.hoverIdx = -1;
+    trendState.isLocked = false;
     let pIdx = filtered.length - 1;
     if (anchorDate) {
       for (let i = 0; i < filtered.length; i++) {
@@ -1350,7 +1360,7 @@
     });
 
     elTrendChartSvg.addEventListener("pointermove", (e) => {
-      if (isDragging && didDragMove) return;
+      if (trendState.isLocked || (isDragging && didDragMove)) return;
       const idx = svgPointIdxFromClientX(e.clientX);
       if (idx < 0 || idx === trendState.hoverIdx) return;
       trendState.hoverIdx = idx;
@@ -1359,7 +1369,7 @@
     });
 
     elTrendChartSvg.addEventListener("pointerleave", () => {
-      if (trendState.hoverIdx < 0) return;
+      if (trendState.isLocked || trendState.hoverIdx < 0) return;
       trendState.hoverIdx = -1;
       updateTrendCrosshair(trendState.pinnedIdx, false);
       renderTrendInspector(trendState.pinnedIdx);
@@ -1371,7 +1381,14 @@
         return;
       }
       const idx = svgPointIdxFromClientX(e.clientX);
-      if (idx >= 0) {
+      if (idx < 0) return;
+      if (trendState.isLocked) {
+        trendState.isLocked = false;
+        trendState.hoverIdx = idx;
+        updateTrendCrosshair(idx, true);
+        renderTrendInspector(idx);
+      } else {
+        trendState.isLocked = true;
         trendState.pinnedIdx = idx;
         trendState.hoverIdx = -1;
         updateTrendCrosshair(idx, true);
@@ -1380,6 +1397,13 @@
     });
 
     elTrendInspector.addEventListener("click", (e) => {
+      const unlockBtn = e.target.closest(".js-trend-unlock");
+      if (unlockBtn) {
+        trendState.isLocked = false;
+        updateTrendCrosshair(trendState.pinnedIdx, false);
+        renderTrendInspector(trendState.pinnedIdx);
+        return;
+      }
       const jumpBtn = e.target.closest(".js-trend-jump-date");
       if (!jumpBtn) return;
       const targetDate = jumpBtn.getAttribute("data-date");
