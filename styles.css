@@ -1675,6 +1675,10 @@ dialog.trend-modal::backdrop {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  height: 14rem;
+  flex-shrink: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .trend-inspector-head {
@@ -1683,6 +1687,8 @@ dialog.trend-modal::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem 0.75rem;
+  min-height: 1.9rem;
+  flex-shrink: 0;
 }
 
 .trend-inspector-date {
@@ -1727,6 +1733,9 @@ dialog.trend-modal::backdrop {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
 }
 
 .trend-art-card {
@@ -1781,5 +1790,9 @@ dialog.trend-modal::backdrop {
 
   .trend-top-articles {
     grid-template-columns: 1fr;
+  }
+
+  .trend-inspector {
+    height: 18rem;
   }
 }
