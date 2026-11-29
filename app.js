@@ -500,11 +500,7 @@
                     const qStr = queries && queries[idx] ? queries[idx] : "";
                     const gUrl = buildGoogleNewsUrl(t, rec.c, dateStr, qStr);
                     const tip = qStr ? `구글 검색: ${qStr} ↗` : "구글에서 관련 기사 검색 ↗";
-                    return `<li class="news-item">
-                      <a href="${escapeHtml(gUrl)}"${linkTargetAttr} class="news-item-link" title="${escapeHtml(tip)}">
-                        ${escapeHtml(t)} <span class="news-ext-hint" aria-hidden="true">↗</span>
-                      </a>
-                    </li>`;
+                    return `<li class="news-item"><a href="${escapeHtml(gUrl)}"${linkTargetAttr} class="news-item-link" title="${escapeHtml(tip)}">${escapeHtml(t)} <span class="news-ext-hint" aria-hidden="true">↗</span></a></li>`;
                   })
                   .join("")}</ol>`
               : `<p class="news-item" style="color:#777;">주요 뉴스 없음</p>`;
