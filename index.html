@@ -22,7 +22,7 @@
   <title>글로벌 인사이트 뉴스 아카이브 — 직관직설</title>
   <meta name="description" content="글로벌 인사이트(직관직설) 일일 글로벌 뉴스 아카이브 — 한국·미국·중국·유럽·중동 등 주요국 정치·외교·경제·기술·사회 핵심 팩트 브리핑과 GeoSim 지정학 긴장도 분석.">
   <link rel="canonical" href="https://justplaylearn.com/">
-  <link rel="stylesheet" href="styles.css?v=20261129a">
+  <link rel="stylesheet" href="styles.css?v=20261129b">
   <style>
     .edition-right-tools {
       display: flex;
@@ -624,9 +624,40 @@
     </footer>
   </div>
 
+  <!-- Standalone Country Tension Detail Modal -->
+  <dialog id="trendModal" class="trend-modal" closedby="any" aria-labelledby="trendModalTitle">
+    <div class="trend-modal-inner">
+      <header class="trend-modal-header">
+        <div>
+          <h1 id="trendModalTitle" class="trend-modal-title">긴장도 상세 추이</h1>
+          <p id="trendModalSub" class="trend-modal-sub"></p>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="action-btn trend-modal-close" aria-label="상세 그래프 닫기" autofocus>닫기 ✕</button>
+        </form>
+      </header>
+      <div class="trend-modal-toolbar">
+        <div id="trendRangeGroup" class="trend-btn-group" role="group" aria-label="조회 기간 선택"></div>
+        <div class="trend-zoom-group" role="group" aria-label="X축 배율 조정">
+          <button type="button" id="trendZoomOutBtn" class="date-step-btn" title="X축 축소">−</button>
+          <span id="trendZoomLabel" class="trend-zoom-label">1.0×</span>
+          <button type="button" id="trendZoomInBtn" class="date-step-btn" title="X축 확대">+</button>
+        </div>
+        <div id="trendSeriesGroup" class="trend-series-group" role="group" aria-label="지표 표시 선택"></div>
+      </div>
+      <div id="trendChartWrap" class="trend-chart-wrap">
+        <div id="trendChartScroll" class="trend-chart-scroll">
+          <svg id="trendChartSvg" class="trend-chart-svg" role="img" aria-label="국가별 상세 긴장도 추이 그래프"></svg>
+        </div>
+        <div id="trendFloatPill" class="trend-float-pill" hidden></div>
+      </div>
+      <section id="trendInspector" class="trend-inspector" aria-live="polite" aria-label="선택 날짜 주요 기사"></section>
+    </div>
+  </dialog>
+
   <script src="data/archive_data.js?v=202611291257"></script>
-  <script src="data/geosim_summary.js?v=20261116a"></script>
-  <script src="app.js?v=20261129a"></script>
+  <script src="data/geosim_summary.js?v=20261129b"></script>
+  <script src="app.js?v=20261129b"></script>
 </body>
 
 </html>

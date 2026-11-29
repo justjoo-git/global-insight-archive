@@ -12,6 +12,13 @@
     return;
   }
 
+  // Fast lookup map: "YYYY-MM-DD|country" -> archive record
+  const RECORDS_BY_DATE_COUNTRY = new Map();
+  for (let i = 0; i < ARCHIVE.records.length; i++) {
+    const r = ARCHIVE.records[i];
+    RECORDS_BY_DATE_COUNTRY.set(`${r.d}|${r.c}`, r);
+  }
+
   // Unique sorted dates descending (index 0 = latest / today's edition)
   const ALL_DATES = Array.from(new Set(ARCHIVE.records.map((r) => r.d))).sort().reverse();
   const ALL_DATES_SET = new Set(ALL_DATES);
@@ -364,9 +371,9 @@
     const areaPath = `${scorePath} L ${lx},${H - PAD} L ${PAD},${H - PAD} Z`;
 
     return `
-      <a href="${escapeHtml(simUrl)}" target="_blank" rel="noopener noreferrer" class="mini-trend-box" title="GeoSim에서 상세 그래프 보기 ↗">
+      <button type="button" class="mini-trend-box js-open-trend-modal" data-country="${escapeHtml(countryKey)}" data-date="${escapeHtml(targetDate)}" aria-haspopup="dialog" title="클릭하여 상세 긴장도 그래프 및 주요 기사 보기">
         <div class="mini-trend-head">
-          <span class="mini-trend-title">긴장도 추이 (1년)</span>
+          <span class="mini-trend-title">긴장도 추이 (1년) · 상세 🔍</span>
           <span class="mini-trend-legend">
             <span><i style="background:#111111"></i>종합</span>
             <span><i style="background:#dc2626"></i>외교/정치</span>
@@ -384,7 +391,7 @@
           <path d="${scorePath}" fill="none" stroke="#111111" stroke-width="1.8" />
           <circle cx="${lx}" cy="${ly}" r="2.6" fill="#dc2626" stroke="#ffffff" stroke-width="1" />
         </svg>
-      </a>
+      </button>
     `;
   }
 
@@ -840,6 +847,14 @@
   });
 
   elMainContent.addEventListener("click", (e) => {
+    const trendBtn = e.target.closest(".js-open-trend-modal");
+    if (trendBtn) {
+      const ck = trendBtn.getAttribute("data-country");
+      const dt = trendBtn.getAttribute("data-date") || state.currentDate || LATEST_DATE;
+      if (ck) openTrendModal(ck, dt);
+      return;
+    }
+
     const countryBtn = e.target.closest(".js-country-search");
     if (countryBtn) {
       const ck = countryBtn.getAttribute("data-country");
@@ -875,6 +890,508 @@
       render();
     }
   });
+
+  // ============================================================================
+  // Standalone Country Tension Detail Modal (<dialog id="trendModal">)
+  // ============================================================================
+  const elTrendModal = document.getElementById("trendModal");
+  const elTrendModalTitle = document.getElementById("trendModalTitle");
+  const elTrendModalSub = document.getElementById("trendModalSub");
+  const elTrendRangeGroup = document.getElementById("trendRangeGroup");
+  const elTrendZoomOutBtn = document.getElementById("trendZoomOutBtn");
+  const elTrendZoomInBtn = document.getElementById("trendZoomInBtn");
+  const elTrendZoomLabel = document.getElementById("trendZoomLabel");
+  const elTrendSeriesGroup = document.getElementById("trendSeriesGroup");
+  const elTrendChartWrap = document.getElementById("trendChartWrap");
+  const elTrendChartScroll = document.getElementById("trendChartScroll");
+  const elTrendChartSvg = document.getElementById("trendChartSvg");
+  const elTrendFloatPill = document.getElementById("trendFloatPill");
+  const elTrendInspector = document.getElementById("trendInspector");
+
+  const TREND_RANGES = [
+    { days: 30, label: "30일" },
+    { days: 90, label: "90일" },
+    { days: 180, label: "180일" },
+    { days: 365, label: "1년" },
+    { days: 0, label: "전체" },
+  ];
+  const TREND_SERIES = [
+    { key: "score", label: "종합", color: "#111111", width: 2.2 },
+    { key: "dip", label: "외교/정치", color: "#dc2626", width: 1.5 },
+    { key: "eco", label: "경제", color: "#d97706", width: 1.6 },
+    { key: "dom", label: "사회", color: "#2563eb", width: 1.5 },
+  ];
+  const TREND_ZOOMS = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0];
+
+  const trendState = {
+    countryKey: "",
+    anchorDate: "",
+    rangeDays: 0,
+    zoomIdx: 2, // 1.0x
+    visible: { score: true, dip: true, eco: true, dom: true },
+    pts: [],
+    pinnedIdx: -1,
+    hoverIdx: -1,
+    layout: null,
+  };
+
+  function getCountryAllTrendPoints(countryKey) {
+    const gs = window.GEOSIM_SUMMARY;
+    if (!gs || !gs.dates || !gs.statusByDate) return [];
+    const all = [];
+    for (let i = 0; i < gs.dates.length; i++) {
+      const d = gs.dates[i];
+      const st = (gs.statusByDate[d] || {})[countryKey];
+      if (!st) continue;
+      all.push({
+        d,
+        score: st.score,
+        daily: typeof st.daily === "number" ? st.daily : st.score,
+        dip: typeof st.dip === "number" ? st.dip : st.score,
+        eco: typeof st.eco === "number" ? st.eco : st.score,
+        dom: typeof st.dom === "number" ? st.dom : st.score,
+        asOf: st.asOf || d,
+        ti: Array.isArray(st.ti) ? st.ti : null,
+      });
+    }
+    return all;
+  }
+
+  function renderTrendToolbar() {
+    if (!elTrendRangeGroup || !elTrendSeriesGroup) return;
+    elTrendRangeGroup.innerHTML = TREND_RANGES.map(
+      (r) =>
+        `<button type="button" class="date-step-btn trend-range-btn${trendState.rangeDays === r.days ? " is-active" : ""}" data-days="${r.days}">${r.label}</button>`
+    ).join("");
+
+    elTrendSeriesGroup.innerHTML = TREND_SERIES.map((s) => {
+      const on = !!trendState.visible[s.key];
+      return `<button type="button" class="trend-series-btn${on ? "" : " is-off"}" data-series="${s.key}" aria-pressed="${on}">
+        <span class="trend-series-dot trend-series-dot-${s.key}"></span>${s.label}
+      </button>`;
+    }).join("");
+
+    const z = TREND_ZOOMS[trendState.zoomIdx] || 1.0;
+    if (elTrendZoomLabel) elTrendZoomLabel.textContent = `${z.toFixed(2).replace(/\.00$/, ".0").replace(/(\.\d)0$/, "$1")}×`;
+    if (elTrendZoomOutBtn) elTrendZoomOutBtn.disabled = trendState.zoomIdx <= 0;
+    if (elTrendZoomInBtn) elTrendZoomInBtn.disabled = trendState.zoomIdx >= TREND_ZOOMS.length - 1;
+  }
+
+  function pickTopCategoryArticle(rec, catField, topIdxHint) {
+    if (!rec) return { text: "", query: "" };
+    const list = rec[catField] || [];
+    const qList = rec[catField + "q"] || [];
+    if (!list.length) return { text: "", query: "" };
+    let idx = typeof topIdxHint === "number" && topIdxHint >= 0 && topIdxHint < list.length ? topIdxHint : 0;
+    return { text: list[idx] || "", query: qList[idx] || "" };
+  }
+
+  function renderTrendInspector(idx) {
+    if (!elTrendInspector) return;
+    const pts = trendState.pts;
+    if (!pts.length) {
+      elTrendInspector.innerHTML = `<p class="trend-art-text">표시할 긴장도 데이터가 없습니다.</p>`;
+      return;
+    }
+    const safeIdx = Math.max(0, Math.min(pts.length - 1, idx));
+    const pt = pts[safeIdx];
+    const artDate = pt.asOf || pt.d;
+    const rec = RECORDS_BY_DATE_COUNTRY.get(`${artDate}|${trendState.countryKey}`);
+    const ti = pt.ti || [0, 0, 0];
+
+    const pol = pickTopCategoryArticle(rec, "p", ti[0]);
+    const eco = pickTopCategoryArticle(rec, "e", ti[1]);
+    const soc = pickTopCategoryArticle(rec, "s", ti[2]);
+
+    const makeCard = (cls, catLabel, item) => {
+      if (!item.text) {
+        return `<article class="trend-art-card ${cls}">
+          <span class="trend-art-cat">${catLabel}</span>
+          <p class="trend-art-text">해당 날짜 주요 기사 없음</p>
+        </article>`;
+      }
+      const url = buildGoogleNewsUrl(item.text, trendState.countryKey, artDate, item.query);
+      return `<article class="trend-art-card ${cls}">
+        <span class="trend-art-cat">${catLabel}</span>
+        <p class="trend-art-text"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="trend-art-link" title="구글 뉴스에서 관련 기사 검색 ↗">${escapeHtml(item.text)} ↗</a></p>
+      </article>`;
+    };
+
+    const carriedNote = artDate !== pt.d ? ` <span class="trend-pin-hint">(${artDate} 브리핑 기준)</span>` : "";
+    const hasArchiveDay = ALL_DATES_SET.has(artDate);
+    const jumpBtn = hasArchiveDay
+      ? `<button type="button" class="date-step-btn js-trend-jump-date" data-date="${escapeHtml(artDate)}">${artDate} 지면 보기 →</button>`
+      : "";
+    const statusLabel = trendState.hoverIdx >= 0 ? "미리보기 중 (클릭 시 고정)" : "고정된 날짜 (그래프 위 마우스 이동 시 탐색)";
+
+    elTrendInspector.innerHTML = `
+      <div class="trend-inspector-head">
+        <div>
+          <span class="trend-inspector-date">📅 ${escapeHtml(formatKoreanDate(pt.d))}</span>${carriedNote}
+        </div>
+        <div class="trend-inspector-scores">
+          <span class="trend-score-chip"><strong>종합</strong> ${pt.score}</span>
+          <span class="trend-score-chip"><strong>당일</strong> ${pt.daily}</span>
+          <span class="trend-score-chip"><strong>외교·정치</strong> ${pt.dip}</span>
+          <span class="trend-score-chip"><strong>경제</strong> ${pt.eco}</span>
+          <span class="trend-score-chip"><strong>사회</strong> ${pt.dom}</span>
+        </div>
+        <div class="trend-inspector-actions">
+          <span class="trend-pin-hint">${statusLabel}</span>
+          ${jumpBtn}
+        </div>
+      </div>
+      <div class="trend-top-articles">
+        ${makeCard("cat-dip", "외교 · 정치 최고 긴장 기사", pol)}
+        ${makeCard("cat-eco", "경제 · 기술 최고 긴장 기사", eco)}
+        ${makeCard("cat-dom", "문화 · 사회 최고 긴장 기사", soc)}
+      </div>
+    `;
+  }
+
+  function updateTrendCrosshair(idx, showFloatPill) {
+    const lay = trendState.layout;
+    if (!lay || !elTrendChartSvg) return;
+    const pts = trendState.pts;
+    if (!pts.length) return;
+    const safeIdx = Math.max(0, Math.min(pts.length - 1, idx));
+    const pt = pts[safeIdx];
+    const x = lay.xAt(safeIdx);
+
+    const vLine = elTrendChartSvg.querySelector("#trendCrossLine");
+    if (vLine) {
+      vLine.setAttribute("x1", x.toFixed(1));
+      vLine.setAttribute("x2", x.toFixed(1));
+      vLine.setAttribute("opacity", "1");
+    }
+    for (const s of TREND_SERIES) {
+      const dot = elTrendChartSvg.querySelector(`#trendDot_${s.key}`);
+      if (dot) {
+        if (trendState.visible[s.key]) {
+          dot.setAttribute("cx", x.toFixed(1));
+          dot.setAttribute("cy", lay.yAt(pt[s.key]).toFixed(1));
+          dot.setAttribute("opacity", "1");
+        } else {
+          dot.setAttribute("opacity", "0");
+        }
+      }
+    }
+
+    if (elTrendFloatPill) {
+      if (showFloatPill) {
+        elTrendFloatPill.hidden = false;
+        elTrendFloatPill.innerHTML =
+          `<strong>${escapeHtml(pt.d)}</strong> · 종합 <strong>${pt.score}</strong> ` +
+          `<span>(정치 ${pt.dip} / 경제 ${pt.eco} / 사회 ${pt.dom})</span>`;
+        const scrollLeft = elTrendChartScroll ? elTrendChartScroll.scrollLeft : 0;
+        const wrapW = elTrendChartWrap ? elTrendChartWrap.clientWidth : 600;
+        const pillW = elTrendFloatPill.offsetWidth || 260;
+        const localX = x - scrollLeft;
+        const leftPx = Math.max(8, Math.min(wrapW - pillW - 8, localX > wrapW * 0.58 ? localX - pillW - 12 : localX + 12));
+        elTrendFloatPill.style.left = `${Math.round(leftPx)}px`;
+      } else {
+        elTrendFloatPill.hidden = true;
+      }
+    }
+  }
+
+  function renderTrendChart(preserveAnchorRatio) {
+    if (!elTrendChartSvg || !elTrendChartScroll) return;
+    const pts = trendState.pts;
+    if (!pts.length) {
+      elTrendChartSvg.innerHTML = "";
+      renderTrendInspector(0);
+      return;
+    }
+
+    const zoom = TREND_ZOOMS[trendState.zoomIdx] || 1.0;
+    const wrapW = Math.max(480, elTrendChartScroll.clientWidth || 720);
+    const basePxPerDay = pts.length <= 35 ? 24 : pts.length <= 100 ? 9.5 : 4.4;
+    const W = Math.max(wrapW, Math.round(pts.length * basePxPerDay * zoom));
+    const H = window.innerWidth <= 768 ? 205 : 240;
+    const PAD_L = 34;
+    const PAD_R = 16;
+    const PAD_T = 16;
+    const PAD_B = 26;
+    const plotW = Math.max(10, W - PAD_L - PAD_R);
+    const plotH = Math.max(10, H - PAD_T - PAD_B);
+
+    const xAt = (idx) => (pts.length <= 1 ? PAD_L + plotW / 2 : PAD_L + (idx / (pts.length - 1)) * plotW);
+    const yAt = (val) => PAD_T + (1 - (Math.max(10, Math.min(95, val)) - 10) / 85) * plotH;
+
+    trendState.layout = { W, H, PAD_L, PAD_R, PAD_T, PAD_B, plotW, plotH, xAt, yAt };
+
+    const yTicks = [
+      { v: 20, label: "20", stroke: "#ece9e1", dash: "" },
+      { v: 40, label: "40", stroke: "#ece9e1", dash: "" },
+      { v: 48, label: "48 주의", stroke: "rgba(217, 119, 6, 0.35)", dash: "4 3" },
+      { v: 68, label: "68 위기", stroke: "rgba(220, 38, 38, 0.38)", dash: "4 3" },
+      { v: 80, label: "80", stroke: "#ece9e1", dash: "" },
+      { v: 95, label: "95", stroke: "#ece9e1", dash: "" },
+    ];
+
+    const yGridSvg = yTicks
+      .map((tk) => {
+        const y = yAt(tk.v).toFixed(1);
+        const da = tk.dash ? ` stroke-dasharray="${tk.dash}"` : "";
+        return `<line x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}" stroke="${tk.stroke}" stroke-width="1"${da} />` +
+          `<text x="${PAD_L - 5}" y="${y}" dy="0.32em" text-anchor="end" font-size="10" fill="#6b7280">${tk.label}</text>`;
+      })
+      .join("");
+
+    // Dynamic X-axis date ticks (~92px spacing so full dates never overlap)
+    const minTickPx = 92;
+    const step = Math.max(1, Math.ceil((minTickPx * Math.max(1, pts.length - 1)) / plotW));
+    const tickIndices = [];
+    for (let i = 0; i < pts.length; i += step) tickIndices.push(i);
+    if (tickIndices[tickIndices.length - 1] !== pts.length - 1) {
+      const prevIdx = tickIndices[tickIndices.length - 1];
+      if (xAt(pts.length - 1) - xAt(prevIdx) < 62) {
+        tickIndices.pop();
+      }
+      tickIndices.push(pts.length - 1);
+    }
+
+    const xTicksSvg = tickIndices
+      .map((idx, ti) => {
+        const x = xAt(idx).toFixed(1);
+        const anchor = ti === 0 ? "start" : ti === tickIndices.length - 1 ? "end" : "middle";
+        const dStr = pts[idx].d;
+        return `<line x1="${x}" y1="${PAD_T}" x2="${x}" y2="${H - PAD_B}" stroke="#f3f1eb" stroke-width="1" />` +
+          `<text x="${x}" y="${H - 8}" text-anchor="${anchor}" font-size="10" fill="#595959">${escapeHtml(dStr)}</text>`;
+      })
+      .join("");
+
+    const seriesSvg = TREND_SERIES.map((s) => {
+      if (!trendState.visible[s.key]) return "";
+      const coords = pts.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p[s.key]).toFixed(1)}`).join(" L ");
+      let area = "";
+      if (s.key === "score") {
+        const baseY = (H - PAD_B).toFixed(1);
+        area = `<path d="M ${xAt(0).toFixed(1)},${baseY} L ${coords} L ${xAt(pts.length - 1).toFixed(1)},${baseY} Z" fill="rgba(17,17,17,0.06)" />`;
+      }
+      return `${area}<path d="M ${coords}" fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linejoin="round" stroke-linecap="round" />`;
+    }).join("");
+
+    const dotsSvg = TREND_SERIES.map(
+      (s) =>
+        `<circle id="trendDot_${s.key}" cx="0" cy="0" r="${s.key === "score" ? 4.2 : 3.3}" fill="${s.color}" stroke="#ffffff" stroke-width="1.3" opacity="0" />`
+    ).join("");
+
+    elTrendChartSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    elTrendChartSvg.style.width = `${W}px`;
+    elTrendChartSvg.style.height = `${H}px`;
+    elTrendChartSvg.innerHTML =
+      `${yGridSvg}${xTicksSvg}${seriesSvg}` +
+      `<line id="trendCrossLine" x1="0" y1="${PAD_T}" x2="0" y2="${H - PAD_B}" stroke="#111111" stroke-width="1" stroke-dasharray="3 2" opacity="0" />` +
+      `${dotsSvg}`;
+
+    const activeIdx = trendState.hoverIdx >= 0 ? trendState.hoverIdx : trendState.pinnedIdx;
+    updateTrendCrosshair(activeIdx, trendState.hoverIdx >= 0);
+    renderTrendInspector(activeIdx);
+
+    if (typeof preserveAnchorRatio === "number") {
+      const maxScroll = Math.max(0, W - elTrendChartScroll.clientWidth);
+      elTrendChartScroll.scrollLeft = Math.round(maxScroll * preserveAnchorRatio);
+    } else if (activeIdx >= 0) {
+      const targetX = xAt(activeIdx);
+      const viewW = elTrendChartScroll.clientWidth || wrapW;
+      elTrendChartScroll.scrollLeft = Math.max(0, Math.round(targetX - viewW * 0.72));
+    }
+  }
+
+  function applyTrendRangeAndAnchor(countryKey, anchorDate, rangeDays) {
+    const allPts = getCountryAllTrendPoints(countryKey);
+    let filtered = allPts;
+    if (rangeDays > 0 && allPts.length > 0) {
+      const lastD = anchorDate && allPts.some((p) => p.d <= anchorDate) ? anchorDate : allPts[allPts.length - 1].d;
+      const [y, m, d] = lastD.split("-").map(Number);
+      const cut = new Date(Date.UTC(y, m - 1, d - rangeDays)).toISOString().slice(0, 10);
+      filtered = allPts.filter((p) => p.d >= cut && p.d <= lastD);
+      if (filtered.length < 2) filtered = allPts.slice(-Math.min(allPts.length, rangeDays));
+    }
+    trendState.pts = filtered;
+    trendState.hoverIdx = -1;
+    let pIdx = filtered.length - 1;
+    if (anchorDate) {
+      for (let i = 0; i < filtered.length; i++) {
+        if (filtered[i].d <= anchorDate) pIdx = i;
+      }
+    }
+    trendState.pinnedIdx = pIdx;
+  }
+
+  function openTrendModal(countryKey, anchorDate) {
+    if (!elTrendModal || typeof elTrendModal.showModal !== "function") return;
+    const m = ARCHIVE.countries[countryKey] || {};
+    trendState.countryKey = countryKey;
+    trendState.anchorDate = anchorDate || LATEST_DATE;
+    trendState.rangeDays = 0; // Show full timeline with X-axis scroll/zoom right away
+    trendState.zoomIdx = 2; // 1.0x
+
+    applyTrendRangeAndAnchor(countryKey, trendState.anchorDate, trendState.rangeDays);
+
+    if (elTrendModalTitle) {
+      elTrendModalTitle.textContent = `${m.flag || "🌐"} ${m.ko || countryKey.toUpperCase()} 긴장도 상세 추이`;
+    }
+    if (elTrendModalSub && trendState.pts.length > 0) {
+      const firstD = trendState.pts[0].d;
+      const lastD = trendState.pts[trendState.pts.length - 1].d;
+      elTrendModalSub.textContent = `${firstD} ~ ${lastD} (${trendState.pts.length}일) · 마우스를 올리면 해당 날짜의 분야별 최고 긴장 기사가 표시됩니다.`;
+    }
+
+    renderTrendToolbar();
+    elTrendModal.showModal();
+    requestAnimationFrame(() => renderTrendChart());
+  }
+
+  if (elTrendModal) {
+    // Fallback light-dismiss for Safari / browsers without closedby="any"
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = elTrendModal.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      elTrendModal.addEventListener("pointerdown", (e) => {
+        pressedOutside = outside(e);
+      });
+      elTrendModal.addEventListener("pointerup", (e) => {
+        if (pressedOutside && outside(e)) elTrendModal.close();
+      });
+    }
+
+    elTrendRangeGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".trend-range-btn");
+      if (!btn) return;
+      trendState.rangeDays = Number(btn.getAttribute("data-days")) || 0;
+      applyTrendRangeAndAnchor(trendState.countryKey, trendState.anchorDate, trendState.rangeDays);
+      renderTrendToolbar();
+      renderTrendChart();
+    });
+
+    elTrendSeriesGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".trend-series-btn");
+      if (!btn) return;
+      const key = btn.getAttribute("data-series");
+      if (!key) return;
+      const activeCnt = TREND_SERIES.filter((s) => trendState.visible[s.key]).length;
+      if (trendState.visible[key] && activeCnt <= 1) return; // keep at least 1 series visible
+      trendState.visible[key] = !trendState.visible[key];
+      renderTrendToolbar();
+      renderTrendChart(
+        elTrendChartScroll.scrollWidth > elTrendChartScroll.clientWidth
+          ? elTrendChartScroll.scrollLeft / (elTrendChartScroll.scrollWidth - elTrendChartScroll.clientWidth)
+          : 0
+      );
+    });
+
+    const stepZoom = (delta) => {
+      const nextIdx = Math.max(0, Math.min(TREND_ZOOMS.length - 1, trendState.zoomIdx + delta));
+      if (nextIdx === trendState.zoomIdx) return;
+      const maxOld = Math.max(1, elTrendChartScroll.scrollWidth - elTrendChartScroll.clientWidth);
+      const ratio = elTrendChartScroll.scrollWidth > elTrendChartScroll.clientWidth ? elTrendChartScroll.scrollLeft / maxOld : 1;
+      trendState.zoomIdx = nextIdx;
+      renderTrendToolbar();
+      renderTrendChart(ratio);
+    };
+
+    elTrendZoomOutBtn.addEventListener("click", () => stepZoom(-1));
+    elTrendZoomInBtn.addEventListener("click", () => stepZoom(1));
+
+    // Wheel zoom (Ctrl/Meta + wheel) inside chart
+    elTrendChartScroll.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          stepZoom(e.deltaY < 0 ? 1 : -1);
+        }
+      },
+      { passive: false }
+    );
+
+    // Drag to pan horizontally + pointer hover to inspect dates
+    let dragStartX = 0;
+    let dragStartScroll = 0;
+    let isDragging = false;
+    let didDragMove = false;
+
+    const svgPointIdxFromClientX = (clientX) => {
+      const lay = trendState.layout;
+      const pts = trendState.pts;
+      if (!lay || !pts.length) return -1;
+      const rect = elTrendChartSvg.getBoundingClientRect();
+      const xInSvg = ((clientX - rect.left) / Math.max(1, rect.width)) * lay.W;
+      const ratio = (xInSvg - lay.PAD_L) / Math.max(1, lay.plotW);
+      return Math.max(0, Math.min(pts.length - 1, Math.round(ratio * (pts.length - 1))));
+    };
+
+    elTrendChartScroll.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      isDragging = true;
+      didDragMove = false;
+      dragStartX = e.clientX;
+      dragStartScroll = elTrendChartScroll.scrollLeft;
+      elTrendChartScroll.classList.add("is-dragging");
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartX;
+      if (Math.abs(dx) > 4) didDragMove = true;
+      elTrendChartScroll.scrollLeft = dragStartScroll - dx;
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!isDragging) return;
+      isDragging = false;
+      elTrendChartScroll.classList.remove("is-dragging");
+    });
+
+    elTrendChartSvg.addEventListener("pointermove", (e) => {
+      if (isDragging && didDragMove) return;
+      const idx = svgPointIdxFromClientX(e.clientX);
+      if (idx < 0 || idx === trendState.hoverIdx) return;
+      trendState.hoverIdx = idx;
+      updateTrendCrosshair(idx, true);
+      renderTrendInspector(idx);
+    });
+
+    elTrendChartSvg.addEventListener("pointerleave", () => {
+      if (trendState.hoverIdx < 0) return;
+      trendState.hoverIdx = -1;
+      updateTrendCrosshair(trendState.pinnedIdx, false);
+      renderTrendInspector(trendState.pinnedIdx);
+    });
+
+    elTrendChartSvg.addEventListener("click", (e) => {
+      if (didDragMove) {
+        didDragMove = false;
+        return;
+      }
+      const idx = svgPointIdxFromClientX(e.clientX);
+      if (idx >= 0) {
+        trendState.pinnedIdx = idx;
+        trendState.hoverIdx = -1;
+        updateTrendCrosshair(idx, true);
+        renderTrendInspector(idx);
+      }
+    });
+
+    elTrendInspector.addEventListener("click", (e) => {
+      const jumpBtn = e.target.closest(".js-trend-jump-date");
+      if (!jumpBtn) return;
+      const targetDate = jumpBtn.getAttribute("data-date");
+      if (targetDate && ALL_DATES_SET.has(targetDate)) {
+        elTrendModal.close();
+        state.mode = "frontpage";
+        state.currentDate = targetDate;
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  }
 
   // Initialize
   initMetadataAndFilters();
