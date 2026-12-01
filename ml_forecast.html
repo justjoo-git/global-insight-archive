@@ -1646,26 +1646,21 @@
       let coreMax = Math.max(...coreVals);
       const coreSpan = Math.max(1e-6, coreMax - coreMin);
 
-      // Include historical OOS predictions & bands softly clamped so extreme outliers stay legible
+      // Fix Y domain across ALL horizons + OOS tolerances so toggling buttons/slider never shifts the price curve
       const yVals = coreVals.slice();
-      const softLo = coreMin - coreSpan * 0.45;
-      const softHi = coreMax + coreSpan * 0.45;
-      const activeBt = [];
-      if (histOverlay === '5' || histOverlay === 'all') activeBt.push(...(target.bt_hist_5d || []));
-      if (histOverlay === '20' || histOverlay === 'both' || histOverlay === 'all') activeBt.push(...(target.bt_hist_20d || []));
-      if (histOverlay === '60' || histOverlay === 'both' || histOverlay === 'all') activeBt.push(...(target.bt_hist_60d || []));
-      for (const row of activeBt) {
+      const softLo = coreMin - coreSpan * 0.55;
+      const softHi = coreMax + coreSpan * 0.55;
+      const allBtRows = [
+        ...(target.bt_hist_5d || []),
+        ...(target.bt_hist_20d || []),
+        ...(target.bt_hist_60d || [])
+      ];
+      for (const row of allBtRows) {
         [row[1], row[2], row[3]].forEach((v) => {
           const nv = Number(v);
           if (Number.isFinite(nv)) yVals.push(Math.max(softLo, Math.min(softHi, nv)));
         });
       }
-      [tmR5, tmR20, tmR60].forEach((rec) => {
-        if (!rec) return;
-        [rec.pred, rec.low, rec.high].forEach((nv) => {
-          if (Number.isFinite(nv)) yVals.push(Math.max(softLo, Math.min(softHi, nv)));
-        });
-      });
 
       let yMin = Math.min(...yVals);
       let yMax = Math.max(...yVals);
