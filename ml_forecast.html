@@ -812,7 +812,7 @@
         <p class="meta-line" id="meta-line">데이터를 불러오는 중입니다...</p>
       </div>
       <div class="control-group" role="group" aria-label="자산 그룹 필터">
-        <button type="button" class="btn active" data-group="ALL">전체 (21)</button>
+        <button type="button" class="btn active" data-group="ALL">전체 (25)</button>
         <button type="button" class="btn" data-group="A. 대표 주가지수">A. 주가지수</button>
         <button type="button" class="btn" data-group="B. 글로벌 섹터 ETF">B. 글로벌 섹터</button>
         <button type="button" class="btn" data-group="C. 한국 섹터 ETF">C. 한국 섹터</button>
@@ -852,7 +852,7 @@
 
     <section class="panel-card" aria-label="타깃별 미니 차트 그리드">
       <div class="section-header">
-        <h2 id="grid-title">전체 21개 타깃 차트 (과거 예측 검증 + 미래 1W·1M·3M)</h2>
+        <h2 id="grid-title">전체 타깃 차트 (과거 예측 검증 + 미래 1W·1M·3M)</h2>
         <span class="hint">차트를 클릭하면 확대 창이 열리며 과거 1W·1M·3M 버튼과 타임머신 슬라이더를 사용할 수 있습니다</span>
       </div>
       <div class="mini-grid" id="mini-grid"></div>
@@ -863,7 +863,7 @@
         <h2>상대 강도 랭킹 TOP 5 vs BOTTOM 5 (1주 · 1개월 · 3개월 동시 비교)</h2>
         <div class="control-group" role="group" aria-label="랭킹 범위">
           <button type="button" class="btn active" data-scope="equity_16">주식·섹터 16</button>
-          <button type="button" class="btn" data-scope="non_vix_20">비-VIX 20</button>
+          <button type="button" class="btn" data-scope="non_vix_20">비-VIX 전체</button>
         </div>
       </div>
       <div class="ranking-dual-grid">
@@ -911,7 +911,7 @@
 
     <section class="panel-card">
       <div class="section-header">
-        <h2 id="table-heading">21개 타깃 1주 · 1개월 · 3개월 통합 비교표</h2>
+        <h2 id="table-heading">전체 타깃 1주 · 1개월 · 3개월 통합 비교표</h2>
         <span class="hint">열 제목 클릭 시 정렬 · 행 클릭 시 확대 차트 창 열기</span>
       </div>
 
@@ -1924,9 +1924,12 @@
       const d = state.data;
       if (!d) return;
 
+      const totalTargets = d.targets?.length || 0;
+      const allBtn = document.querySelector('[data-group="ALL"]');
+      if (allBtn) allBtn.textContent = `전체 (${totalTargets})`;
       document.getElementById('badge-version').textContent = d.model_version || '-';
       document.getElementById('meta-line').textContent =
-        `뉴스 기준일: ${d.as_of_news_date} · 생성: ${d.generated_at} · 타깃 ${d.targets?.length || 0}개 (1주·1개월·3개월 동시 표시)`;
+        `뉴스 기준일: ${d.as_of_news_date} · 생성: ${d.generated_at} · 타깃 ${totalTargets}개 (1주·1개월·3개월 동시 표시)`;
 
       const h5 = d.by_horizon?.['5d'] || {};
       const h20 = d.by_horizon?.['20d'] || {};
