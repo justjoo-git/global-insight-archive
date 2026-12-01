@@ -701,18 +701,28 @@
     <section class="panel-card" aria-label="선택 타깃 상세 차트">
       <div class="featured-header">
         <div>
-          <h2 id="featured-title" style="margin:0 0 4px; font-size:1.15rem;">선택 타깃 지수 추이 &amp; 1개월·3개월 예측</h2>
-          <div class="hint" id="featured-sub">아래 카드나 표에서 종목을 클릭하면 큰 차트로 자세히 볼 수 있습니다.</div>
+          <h2 id="featured-title" style="margin:0 0 4px; font-size:1.15rem;">선택 타깃 지수 추이 &amp; 과거·미래 예측</h2>
+          <div class="hint" id="featured-sub">실선 = 실제 지수 · 왼쪽 = 과거 Out-of-Sample 예측 및 공차 범위 · 오른쪽 = 향후 1M·3M 예측</div>
         </div>
         <div class="featured-stats" id="featured-stats"></div>
       </div>
 
-      <div class="chart-legend">
-        <span class="legend-item"><span class="legend-line"></span>실제 지수 (최근 6개월)</span>
-        <span class="legend-item"><span class="legend-line dashed"></span>예측 중심 경로</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#94a3b8;"></span>예상 오차 상·하한 (점선)</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>1개월(20d) 예측 점</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>3개월(60d) 예측 점</span>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <div class="chart-legend" style="margin-bottom:0;">
+          <span class="legend-item"><span class="legend-line"></span>실제 지수</span>
+          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차(점선)</span>
+          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#0d9488;"></span>과거 3M 예측·공차(점선)</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#059669;"></span>공차 내 적중</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#ea580c;"></span>공차 이탈</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점</span>
+        </div>
+        <div class="control-group" role="group" aria-label="과거 예측 오버레이 선택">
+          <button type="button" class="btn active" data-hist-overlay="20">과거 1M+공차</button>
+          <button type="button" class="btn" data-hist-overlay="60">과거 3M+공차</button>
+          <button type="button" class="btn" data-hist-overlay="both">과거 1M·3M 모두</button>
+          <button type="button" class="btn" data-hist-overlay="none">과거 예측 숨김</button>
+        </div>
       </div>
 
       <div class="svg-box" id="featured-chart-box"></div>
@@ -720,8 +730,8 @@
 
     <section class="panel-card" aria-label="타깃별 미니 차트 그리드">
       <div class="section-header">
-        <h2 id="grid-title">전체 21개 타깃 차트 (1개월 · 3개월 점 &amp; 점선 오차 구간)</h2>
-        <span class="hint">실선 = 과거 6개월 실측 · 점 = 1M/3M 예측 · 점선 = 예상 상·하한 오차</span>
+        <h2 id="grid-title">전체 21개 타깃 차트 (과거 예측 검증 + 미래 1M·3M)</h2>
+        <span class="hint">선택한 과거 예측 오버레이가 21개 전체 미니 차트에도 동일 적용됩니다</span>
       </div>
       <div class="mini-grid" id="mini-grid"></div>
     </section>
@@ -871,9 +881,11 @@
 
   <script>
     const SVG_NS = 'http://www.w3.org/2000/svg';
+    let svgClipSeq = 0;
     const state = {
       group: 'ALL',
       scope: 'equity_16',
+      histOverlay: '20',
       selectedTicker: '^KS11',
       data: null
     };
@@ -919,26 +931,107 @@
       return `${parts[0]} ${parts[1] || ''}`;
     }
 
-    function buildTargetChartSvg(target, { large = false } = {}) {
+    function mapDateToHistIndex(hist, dtStr) {
+      let bestIdx = -1;
+      for (let i = 0; i < hist.length; i++) {
+        if (hist[i][0] === dtStr) return i;
+        if (hist[i][0] <= dtStr) bestIdx = i;
+      }
+      return bestIdx;
+    }
+
+    function drawHistoricalOosLayer(plotGroup, hist, btRows, xOf, yOf, { large, color, fillRgba, dash, showDots }) {
+      if (!btRows || !btRows.length) return;
+      const pts = [];
+      for (const row of btRows) {
+        const idx = mapDateToHistIndex(hist, row[0]);
+        if (idx < 0) continue;
+        pts.push({
+          idx,
+          x: xOf(idx),
+          pred: Number(row[1]),
+          low: Number(row[2]),
+          high: Number(row[3]),
+          inBand: Number(row[4]) === 1
+        });
+      }
+      if (!pts.length) return;
+
+      if (pts.length >= 2) {
+        const upperPts = pts.map((p) => `${p.x.toFixed(1)},${yOf(p.high).toFixed(1)}`);
+        const lowerPts = pts.slice().reverse().map((p) => `${p.x.toFixed(1)},${yOf(p.low).toFixed(1)}`);
+        plotGroup.appendChild(svgEl('polygon', {
+          points: upperPts.concat(lowerPts).join(' '),
+          fill: fillRgba
+        }));
+
+        const upPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yOf(p.high).toFixed(1)}`).join(' ');
+        const loPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yOf(p.low).toFixed(1)}`).join(' ');
+        const midPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yOf(p.pred).toFixed(1)}`).join(' ');
+
+        [upPath, loPath].forEach((dStr) => {
+          plotGroup.appendChild(svgEl('path', {
+            d: dStr, fill: 'none', stroke: color,
+            'stroke-width': large ? 1.25 : 0.9,
+            'stroke-dasharray': dash, opacity: 0.78
+          }));
+        });
+        plotGroup.appendChild(svgEl('path', {
+          d: midPath, fill: 'none', stroke: color,
+          'stroke-width': large ? 1.6 : 1.15,
+          'stroke-dasharray': large ? '5 3' : '3 2', opacity: 0.95
+        }));
+      }
+
+      if (showDots) {
+        pts.forEach((p) => {
+          const dotCol = p.inBand ? '#059669' : '#ea580c';
+          plotGroup.appendChild(svgEl('circle', {
+            cx: p.x, cy: yOf(p.pred), r: large ? 3.5 : 2.1,
+            fill: dotCol, stroke: '#ffffff', 'stroke-width': large ? 1.1 : 0.7
+          }));
+        });
+      }
+    }
+
+    function buildTargetChartSvg(target, { large = false, histOverlay = '20' } = {}) {
       const W = large ? 900 : 320;
       const H = large ? 320 : 148;
       const pad = large
         ? { l: 58, r: 165, t: 22, b: 30 }
         : { l: 42, r: 16, t: 10, b: 18 };
 
-      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${target.name} 1개월 및 3개월 예측 차트` });
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${target.name} 과거 검증 및 1개월·3개월 예측 차트` });
 
       const hist = target.history || [];
       const f20 = target.f20;
       const f60 = target.f60;
       if (!hist.length || !f20 || !f60) return svg;
 
-      // Y domain covers recent actuals + 1M/3M upper & lower error bounds
-      const yVals = hist.map((d) => Number(d[1]));
+      // Core Y domain from actual history + 1M/3M future tolerance
+      const coreVals = hist.map((d) => Number(d[1]));
       [
         f20.pred_level_low, f20.pred_level, f20.pred_level_high,
         f60.pred_level_low, f60.pred_level, f60.pred_level_high
-      ].forEach((v) => { if (v != null && Number.isFinite(Number(v))) yVals.push(Number(v)); });
+      ].forEach((v) => { if (v != null && Number.isFinite(Number(v))) coreVals.push(Number(v)); });
+
+      let coreMin = Math.min(...coreVals);
+      let coreMax = Math.max(...coreVals);
+      const coreSpan = Math.max(1e-6, coreMax - coreMin);
+
+      // Include historical OOS predictions & bands softly clamped so extreme outliers stay legible
+      const yVals = coreVals.slice();
+      const softLo = coreMin - coreSpan * 0.45;
+      const softHi = coreMax + coreSpan * 0.45;
+      const activeBt = [];
+      if (histOverlay === '20' || histOverlay === 'both') activeBt.push(...(target.bt_hist_20d || []));
+      if (histOverlay === '60' || histOverlay === 'both') activeBt.push(...(target.bt_hist_60d || []));
+      for (const row of activeBt) {
+        [row[1], row[2], row[3]].forEach((v) => {
+          const nv = Number(v);
+          if (Number.isFinite(nv)) yVals.push(Math.max(softLo, Math.min(softHi, nv)));
+        });
+      }
 
       let yMin = Math.min(...yVals);
       let yMax = Math.max(...yVals);
@@ -955,11 +1048,18 @@
       const xOf = (step) => pad.l + (step / totalSteps) * plotW;
       const yOf = (val) => pad.t + ((yMax - val) / (yMax - yMin)) * plotH;
 
+      const clipId = `clip-${++svgClipSeq}`;
+      const defs = svgEl('defs');
+      const cp = svgEl('clipPath', { id: clipId });
+      cp.appendChild(svgEl('rect', { x: pad.l, y: pad.t, width: plotW, height: plotH }));
+      defs.appendChild(cp);
+      svg.appendChild(defs);
+
       const xToday = xOf(nHist - 1);
       const x1m = xOf((nHist - 1) + 20);
       const x3m = xOf((nHist - 1) + 60);
 
-      // Grid lines (4 levels on large, 2 on mini)
+      // Grid lines
       const gridTicks = large ? 4 : 2;
       for (let i = 0; i <= gridTicks; i++) {
         const frac = i / gridTicks;
@@ -977,7 +1077,24 @@
         }
       }
 
-      // Forecast area shading between upper & lower error trajectories
+      const plotGroup = svgEl('g', { 'clip-path': `url(#${clipId})` });
+      svg.appendChild(plotGroup);
+
+      // Historical OOS prediction + tolerance layers (drawn under actual price line)
+      if (histOverlay === '60' || histOverlay === 'both') {
+        drawHistoricalOosLayer(plotGroup, hist, target.bt_hist_60d, xOf, yOf, {
+          large, color: '#0d9488', fillRgba: 'rgba(13, 148, 136, 0.11)',
+          dash: large ? '4 3' : '2 2', showDots: true
+        });
+      }
+      if (histOverlay === '20' || histOverlay === 'both') {
+        drawHistoricalOosLayer(plotGroup, hist, target.bt_hist_20d, xOf, yOf, {
+          large, color: '#d97706', fillRgba: 'rgba(217, 119, 6, 0.13)',
+          dash: large ? '3 3' : '2 2', showDots: true
+        });
+      }
+
+      // Future forecast area shading between upper & lower error trajectories
       const curY = Number(hist[nHist - 1][1]);
       const bandPts = [
         `${xToday.toFixed(1)},${yOf(curY).toFixed(1)}`,
@@ -986,12 +1103,12 @@
         `${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`,
         `${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)}`
       ].join(' ');
-      svg.appendChild(svgEl('polygon', {
+      plotGroup.appendChild(svgEl('polygon', {
         points: bandPts,
         fill: 'rgba(29, 78, 216, 0.08)'
       }));
 
-      // Vertical reference lines (오늘, +1M, +3M)
+      // Vertical reference line at 오늘
       svg.appendChild(svgEl('line', {
         x1: xToday, x2: xToday, y1: pad.t, y2: H - pad.b,
         stroke: '#94a3b8', 'stroke-width': 1, 'stroke-dasharray': '3 3'
@@ -1011,36 +1128,36 @@
         }, hist[0][0]));
       }
 
-      // Solid historical line
+      // Solid historical actual price line (crisp on top of historical bands)
       const histPath = hist
         .map((d, idx) => `${idx === 0 ? 'M' : 'L'}${xOf(idx).toFixed(1)},${yOf(Number(d[1])).toFixed(1)}`)
         .join(' ');
-      svg.appendChild(svgEl('path', {
-        d: histPath, fill: 'none', stroke: '#334155', 'stroke-width': large ? 2.1 : 1.5, 'stroke-linejoin': 'round'
+      plotGroup.appendChild(svgEl('path', {
+        d: histPath, fill: 'none', stroke: '#1e293b', 'stroke-width': large ? 2.2 : 1.5, 'stroke-linejoin': 'round'
       }));
 
-      // Dashed upper & lower error lines (오늘 -> 1M -> 3M)
+      // Future dashed upper & lower error lines (오늘 -> 1M -> 3M)
       const upperPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level_high).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_high).toFixed(1)}`;
       const lowerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`;
       [upperPath, lowerPath].forEach((dStr) => {
-        svg.appendChild(svgEl('path', {
+        plotGroup.appendChild(svgEl('path', {
           d: dStr, fill: 'none', stroke: '#94a3b8',
           'stroke-width': large ? 1.5 : 1.1,
           'stroke-dasharray': large ? '5 4' : '3 3'
         }));
       });
 
-      // Vertical dashed error bars (whiskers) at 1M & 3M
+      // Vertical dashed error bars at 1M & 3M
       [
         [x1m, f20.pred_level_low, f20.pred_level_high, '#60a5fa'],
         [x3m, f60.pred_level_low, f60.pred_level_high, '#a78bfa']
       ].forEach(([xx, lo, hi, col]) => {
-        svg.appendChild(svgEl('line', {
+        plotGroup.appendChild(svgEl('line', {
           x1: xx, x2: xx, y1: yOf(hi), y2: yOf(lo),
           stroke: col, 'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '3 3'
         }));
         [lo, hi].forEach((boundVal) => {
-          svg.appendChild(svgEl('line', {
+          plotGroup.appendChild(svgEl('line', {
             x1: xx - (large ? 5 : 3), x2: xx + (large ? 5 : 3),
             y1: yOf(boundVal), y2: yOf(boundVal),
             stroke: col, 'stroke-width': large ? 1.6 : 1.1
@@ -1050,49 +1167,44 @@
 
       // Center dashed trajectory (오늘 -> 1M pred -> 3M pred)
       const centerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level).toFixed(1)}`;
-      svg.appendChild(svgEl('path', {
+      plotGroup.appendChild(svgEl('path', {
         d: centerPath, fill: 'none', stroke: '#475569',
         'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '4 3'
       }));
 
-      // Today anchor dot
-      svg.appendChild(svgEl('circle', {
-        cx: xToday, cy: yOf(curY), r: large ? 4 : 2.5,
-        fill: '#334155', stroke: '#ffffff', 'stroke-width': 1.2
-      }));
-
-      // 1M & 3M forecast dots
+      // Today & Future 1M / 3M dots
       const c1m = f20.pred_return_pct >= 0 ? '#1d4ed8' : '#dc2626';
       const c3m = f60.pred_return_pct >= 0 ? '#7c3aed' : '#b91c1c';
 
       svg.appendChild(svgEl('circle', {
-        cx: x1m, cy: yOf(f20.pred_level), r: large ? 6 : 3.6,
+        cx: xToday, cy: yOf(curY), r: large ? 4 : 2.4,
+        fill: '#1e293b', stroke: '#ffffff', 'stroke-width': 1.2
+      }));
+      svg.appendChild(svgEl('circle', {
+        cx: x1m, cy: yOf(f20.pred_level), r: large ? 6 : 3.5,
         fill: c1m, stroke: '#ffffff', 'stroke-width': 1.6
       }));
-
       svg.appendChild(svgEl('circle', {
-        cx: x3m, cy: yOf(f60.pred_level), r: large ? 6.5 : 3.8,
+        cx: x3m, cy: yOf(f60.pred_level), r: large ? 6.5 : 3.7,
         fill: c3m, stroke: '#ffffff', 'stroke-width': 1.6
       }));
 
       if (large) {
-        // Callout labels on right of 1M and 3M dots + upper/lower bounds at 3M
-        const y1 = yOf(f20.pred_level);
-        const y3 = yOf(f60.pred_level);
+        const clampLabelY = (yy) => Math.max(pad.t + 10, Math.min(H - pad.b - 6, yy));
         svg.appendChild(svgEl('text', {
-          x: x1m + 9, y: y1 + 4, 'font-size': 11, 'font-weight': 700, fill: c1m
+          x: x1m + 9, y: clampLabelY(yOf(f20.pred_level) + 4), 'font-size': 11, 'font-weight': 700, fill: c1m
         }, `1M: ${fmtPrice(f20.pred_level, target.ticker)} (${fmtPct(f20.pred_return_pct, 1)})`));
 
         svg.appendChild(svgEl('text', {
-          x: x3m + 9, y: y3 + 4, 'font-size': 11.5, 'font-weight': 700, fill: c3m
+          x: x3m + 9, y: clampLabelY(yOf(f60.pred_level) + 4), 'font-size': 11.5, 'font-weight': 700, fill: c3m
         }, `3M: ${fmtPrice(f60.pred_level, target.ticker)} (${fmtPct(f60.pred_return_pct, 1)})`));
 
         svg.appendChild(svgEl('text', {
-          x: x3m + 9, y: yOf(f60.pred_level_high) + 3, 'font-size': 10, fill: '#64748b'
+          x: x3m + 9, y: clampLabelY(yOf(f60.pred_level_high) + 3), 'font-size': 10, fill: '#64748b'
         }, `상한 ${fmtPrice(f60.pred_level_high, target.ticker)}`));
 
         svg.appendChild(svgEl('text', {
-          x: x3m + 9, y: yOf(f60.pred_level_low) + 3, 'font-size': 10, fill: '#64748b'
+          x: x3m + 9, y: clampLabelY(yOf(f60.pred_level_low) + 3), 'font-size': 10, fill: '#64748b'
         }, `하한 ${fmtPrice(f60.pred_level_low, target.ticker)}`));
       }
 
@@ -1166,10 +1278,10 @@
       const stats = document.getElementById('featured-stats');
       stats.replaceChildren();
       [
-        `1M: ${fmtPrice(f20.pred_level, t.ticker)} (${fmtPct(f20.pred_return_pct, 1)} · 확률 ${f20.prob_up_pct}%)`,
-        `1M 오차: ${fmtPrice(f20.pred_level_low, t.ticker)} ~ ${fmtPrice(f20.pred_level_high, t.ticker)}`,
-        `3M: ${fmtPrice(f60.pred_level, t.ticker)} (${fmtPct(f60.pred_return_pct, 1)} · 확률 ${f60.prob_up_pct}%)`,
-        `3M 오차: ${fmtPrice(f60.pred_level_low, t.ticker)} ~ ${fmtPrice(f60.pred_level_high, t.ticker)}`
+        `1M 미래: ${fmtPrice(f20.pred_level, t.ticker)} (${fmtPct(f20.pred_return_pct, 1)} · ${f20.prob_up_pct}%)`,
+        `1M 과거 공차내: ${t.in_band_20d_pct != null ? t.in_band_20d_pct + '%' : '-'} (${(t.bt_hist_20d || []).length}회)`,
+        `3M 미래: ${fmtPrice(f60.pred_level, t.ticker)} (${fmtPct(f60.pred_return_pct, 1)} · ${f60.prob_up_pct}%)`,
+        `3M 과거 공차내: ${t.in_band_60d_pct != null ? t.in_band_60d_pct + '%' : '-'} (${(t.bt_hist_60d || []).length}회)`
       ].forEach((txt) => {
         const div = document.createElement('div');
         div.className = 'stat-chip';
@@ -1178,7 +1290,7 @@
       });
 
       const box = document.getElementById('featured-chart-box');
-      box.replaceChildren(buildTargetChartSvg(t, { large: true }));
+      box.replaceChildren(buildTargetChartSvg(t, { large: true, histOverlay: state.histOverlay }));
 
       renderDetail(t);
     }
@@ -1208,7 +1320,7 @@
 
         const svgWrap = document.createElement('div');
         svgWrap.className = 'svg-box';
-        svgWrap.appendChild(buildTargetChartSvg(t, { large: false }));
+        svgWrap.appendChild(buildTargetChartSvg(t, { large: false, histOverlay: state.histOverlay }));
 
         const metrics = document.createElement('div');
         metrics.className = 'mini-metrics';
@@ -1484,6 +1596,15 @@
         state.scope = btn.dataset.scope;
         document.querySelectorAll('[data-scope]').forEach((b) => b.classList.toggle('active', b === btn));
         renderDualRanking();
+      });
+    });
+
+    document.querySelectorAll('[data-hist-overlay]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.histOverlay = btn.dataset.histOverlay;
+        document.querySelectorAll('[data-hist-overlay]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderFeatured();
+        renderMiniGrid();
       });
     });
 
