@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>ML 시장·섹터 전망 (1개월·3개월 동시 차트)</title>
+  <title>ML 시장·섹터 전망 (1주·1개월·3개월 동시 차트)</title>
   <style>
     :root {
       --bg: #f6f7f9;
@@ -15,6 +15,7 @@
       --muted: #5b6472;
       --primary: #1d4ed8;
       --primary-soft: #eff6ff;
+      --w1-accent: #0891b2;
       --m3-accent: #7c3aed;
       --m3-soft: #f5f3ff;
       --bull: #1d4ed8;
@@ -133,7 +134,7 @@
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
     }
 
@@ -414,22 +415,22 @@
 
     .mini-metrics {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
       margin-top: 6px;
-      font-size: 0.77rem;
+      font-size: 0.72rem;
       font-variant-numeric: tabular-nums;
     }
 
     .mini-pill {
-      padding: 4px 7px;
+      padding: 4px 5px;
       border-radius: 6px;
       background: var(--surface);
       border: 1px solid #e5e9f0;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
 
     /* Simultaneous 1M & 3M Ranking Grid */
@@ -510,19 +511,21 @@
 
     table#forecast-table {
       width: 100%;
-      min-inline-size: 1060px;
+      min-inline-size: 1240px;
       border-collapse: separate;
       border-spacing: 0;
       font-size: 0.84rem;
       font-variant-numeric: tabular-nums;
       --label-2: "그룹";
       --label-3: "현재 지수";
-      --label-4: "1M 예상(수익률)";
-      --label-5: "1M 확률(BT)";
-      --label-6: "3M 예상(수익률)";
-      --label-7: "3M 확률(BT)";
-      --label-8: "1M 오차범위";
-      --label-9: "3M 오차범위";
+      --label-4: "1W 예상(수익률)";
+      --label-5: "1M 예상(수익률)";
+      --label-6: "1M 확률(BT)";
+      --label-7: "3M 예상(수익률)";
+      --label-8: "3M 확률(BT)";
+      --label-9: "1W 오차범위";
+      --label-10: "1M 오차범위";
+      --label-11: "3M 오차범위";
     }
 
     table#forecast-table caption {
@@ -707,6 +710,8 @@
       table#forecast-table td:nth-child(7)::before { content: var(--label-7) ": "; }
       table#forecast-table td:nth-child(8)::before { content: var(--label-8) ": "; }
       table#forecast-table td:nth-child(9)::before { content: var(--label-9) ": "; }
+      table#forecast-table td:nth-child(10)::before { content: var(--label-10) ": "; }
+      table#forecast-table td:nth-child(11)::before { content: var(--label-11) ": "; }
     }
 
     .bottom-grid {
@@ -765,7 +770,7 @@
     <header class="page-header">
       <div class="title-group">
         <h1>
-          ML 시장·섹터 전망 (1개월 · 3개월 통합 뷰)
+          ML 시장·섹터 전망 (1주 · 1개월 · 3개월 통합 뷰)
           <span class="badge" id="badge-version">로딩 중</span>
           <span class="badge unlisted">비공개 직접 접속용 (메인 미노출)</span>
         </h1>
@@ -783,6 +788,11 @@
     <div class="alert-banner" id="error-banner" hidden></div>
 
     <section class="kpi-grid" aria-label="주요 성능 요약">
+      <article class="kpi-card">
+        <div class="kpi-label">1주 (5거래일) Walk-Forward</div>
+        <div class="kpi-value" id="kpi-5d-hit">-</div>
+        <div class="kpi-sub" id="kpi-5d-sub">-</div>
+      </article>
       <article class="kpi-card">
         <div class="kpi-label">1개월 (20거래일) Walk-Forward</div>
         <div class="kpi-value" id="kpi-20d-hit">-</div>
@@ -817,14 +827,17 @@
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
         <div class="chart-legend" style="margin-bottom:0;">
           <span class="legend-item"><span class="legend-line"></span>실제 지수</span>
-          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차(점선)</span>
-          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#0d9488;"></span>과거 3M 예측·공차(점선)</span>
+          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#0891b2;"></span>과거 1W 예측·공차</span>
+          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차</span>
+          <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#0d9488;"></span>과거 3M 예측·공차</span>
           <span class="legend-item"><span class="legend-dot" style="background:#059669;"></span>공차 내 적중</span>
           <span class="legend-item"><span class="legend-dot" style="background:#ea580c;"></span>공차 이탈</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
           <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점</span>
           <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점</span>
         </div>
         <div class="control-group" role="group" aria-label="과거 예측 오버레이 선택">
+          <button type="button" class="btn" data-hist-overlay="5">과거 1주(5d)+공차</button>
           <button type="button" class="btn active" data-hist-overlay="20">과거 1M+공차</button>
           <button type="button" class="btn" data-hist-overlay="60">과거 3M+공차</button>
           <button type="button" class="btn" data-hist-overlay="both">과거 1M·3M 모두</button>
@@ -853,21 +866,34 @@
 
     <section class="panel-card" aria-label="타깃별 미니 차트 그리드">
       <div class="section-header">
-        <h2 id="grid-title">전체 21개 타깃 차트 (과거 예측 검증 + 미래 1M·3M)</h2>
+        <h2 id="grid-title">전체 21개 타깃 차트 (과거 예측 검증 + 미래 1W·1M·3M)</h2>
         <span class="hint">선택한 과거 예측 오버레이가 21개 전체 미니 차트에도 동일 적용됩니다</span>
       </div>
       <div class="mini-grid" id="mini-grid"></div>
     </section>
 
-    <section class="panel-card" aria-label="1개월 및 3개월 동시 상대 강도 랭킹">
+    <section class="panel-card" aria-label="1주, 1개월 및 3개월 동시 상대 강도 랭킹">
       <div class="section-header">
-        <h2>상대 강도 랭킹 TOP 5 vs BOTTOM 5 (1개월 · 3개월 동시 비교)</h2>
+        <h2>상대 강도 랭킹 TOP 5 vs BOTTOM 5 (1주 · 1개월 · 3개월 동시 비교)</h2>
         <div class="control-group" role="group" aria-label="랭킹 범위">
           <button type="button" class="btn active" data-scope="equity_16">주식·섹터 16</button>
           <button type="button" class="btn" data-scope="non_vix_20">비-VIX 20</button>
         </div>
       </div>
       <div class="ranking-dual-grid">
+        <div class="horizon-rank-card">
+          <h3><span>1주 (5거래일 · 보정 확률 순)</span><span class="hint" id="rank-bt-5d">-</span></h3>
+          <div class="rank-sub-cols">
+            <div class="rank-list-box">
+              <h4 class="pos">강세 TOP 5</h4>
+              <ul class="rank-list" id="rank-5-top"></ul>
+            </div>
+            <div class="rank-list-box">
+              <h4 class="neg">약세 BOTTOM 5</h4>
+              <ul class="rank-list" id="rank-5-bot"></ul>
+            </div>
+          </div>
+        </div>
         <div class="horizon-rank-card">
           <h3><span>1개월 (20거래일 · 예상 수익률 순)</span><span class="hint" id="rank-bt-20d">-</span></h3>
           <div class="rank-sub-cols">
@@ -899,7 +925,7 @@
 
     <section class="panel-card">
       <div class="section-header">
-        <h2 id="table-heading">21개 타깃 1개월 · 3개월 통합 비교표</h2>
+        <h2 id="table-heading">21개 타깃 1주 · 1개월 · 3개월 통합 비교표</h2>
         <span class="hint">열 제목 클릭 시 정렬 · 행 클릭 시 상단 큰 차트 선택</span>
       </div>
 
@@ -907,7 +933,7 @@
 
       <div tabindex="0" role="region" aria-labelledby="forecast-table-caption" class="table-wrapper">
         <table id="forecast-table">
-          <caption id="forecast-table-caption">ML 1개월 및 3개월 예측 통합 비교 표</caption>
+          <caption id="forecast-table-caption">ML 1주, 1개월 및 3개월 예측 통합 비교 표</caption>
           <thead>
             <tr>
               <th scope="col" data-type="text">
@@ -925,6 +951,12 @@
               <th scope="col" data-type="number" class="num">
                 <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
                   <span>현재 지수</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="number" class="num">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>1W 예상(수익률)</span>
                   <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
                 </button>
               </th>
@@ -952,6 +984,7 @@
                   <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
                 </button>
               </th>
+              <th scope="col">1W 오차범위</th>
               <th scope="col">1M 오차범위</th>
               <th scope="col">3M 오차범위</th>
             </tr>
@@ -1079,7 +1112,7 @@
       if (!target) return [];
       const minDt = target.history?.[0]?.[0] || '';
       const set = new Set();
-      [target.bt_hist_20d, target.bt_hist_60d].forEach((rows) => {
+      [target.bt_hist_5d, target.bt_hist_20d, target.bt_hist_60d].forEach((rows) => {
         for (const row of (rows || [])) {
           if (row.length >= 6 && row[5] && (!minDt || row[5] >= minDt)) {
             set.add(row[5]);
@@ -1307,7 +1340,9 @@
       }
 
       if (showDots) {
-        const hoverFill = horizonLabel === '1M' ? 'rgba(217, 119, 6, 0.18)' : 'rgba(13, 148, 136, 0.16)';
+        const hoverFill = horizonLabel === '1W'
+          ? 'rgba(8, 145, 178, 0.18)'
+          : (horizonLabel === '1M' ? 'rgba(217, 119, 6, 0.18)' : 'rgba(13, 148, 136, 0.16)');
         pts.forEach((p) => {
           const dotCol = p.inBand ? '#059669' : '#ea580c';
           if (large && p.evalDt && hoverGroup && pad) {
@@ -1351,27 +1386,34 @@
       }
     }
 
-    function drawTimeMachineOverlay(svg, plotGroup, hist, tmDate, tmR20, tmR60, xOf, yOf, pad, W, H, ticker) {
-      const refEvalDt = tmDate || tmR20?.evalDt || tmR60?.evalDt;
+    function drawTimeMachineOverlay(svg, plotGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, ticker) {
+      const refEvalDt = tmDate || tmR5?.evalDt || tmR20?.evalDt || tmR60?.evalDt;
       const evalIdx = mapDateToHistIndex(hist, refEvalDt);
       if (evalIdx < 0) return;
 
       const xEval = xOf(evalIdx);
-      const baseClose = tmR20?.baseClose ?? tmR60?.baseClose ?? Number(hist[evalIdx][1]);
+      const baseClose = tmR5?.baseClose ?? tmR20?.baseClose ?? tmR60?.baseClose ?? Number(hist[evalIdx][1]);
       const yBase = yOf(baseClose);
 
+      const t5Idx = tmR5 ? mapDateToHistIndex(hist, tmR5.targetDt) : -1;
       const t20Idx = tmR20 ? mapDateToHistIndex(hist, tmR20.targetDt) : -1;
       const t60Idx = tmR60 ? mapDateToHistIndex(hist, tmR60.targetDt) : -1;
+      const has5 = tmR5 && t5Idx >= 0;
       const has20 = tmR20 && t20Idx >= 0;
       const has60 = tmR60 && t60Idx >= 0;
-      if (!has20 && !has60) return;
+      if (!has5 && !has20 && !has60) return;
 
+      const x5 = has5 ? xOf(t5Idx) : null;
       const x20 = has20 ? xOf(t20Idx) : null;
       const x60 = has60 ? xOf(t60Idx) : null;
 
       // Shaded future-style cone from past eval date
       const upperPts = [`${xEval.toFixed(1)},${yBase.toFixed(1)}`];
       const lowerPts = [];
+      if (has5) {
+        upperPts.push(`${x5.toFixed(1)},${yOf(tmR5.high).toFixed(1)}`);
+        lowerPts.unshift(`${x5.toFixed(1)},${yOf(tmR5.low).toFixed(1)}`);
+      }
       if (has20) {
         upperPts.push(`${x20.toFixed(1)},${yOf(tmR20.high).toFixed(1)}`);
         lowerPts.unshift(`${x20.toFixed(1)},${yOf(tmR20.low).toFixed(1)}`);
@@ -1389,6 +1431,11 @@
       let upD = `M${xEval.toFixed(1)},${yBase.toFixed(1)}`;
       let loD = `M${xEval.toFixed(1)},${yBase.toFixed(1)}`;
       let midD = `M${xEval.toFixed(1)},${yBase.toFixed(1)}`;
+      if (has5) {
+        upD += ` L${x5.toFixed(1)},${yOf(tmR5.high).toFixed(1)}`;
+        loD += ` L${x5.toFixed(1)},${yOf(tmR5.low).toFixed(1)}`;
+        midD += ` L${x5.toFixed(1)},${yOf(tmR5.pred).toFixed(1)}`;
+      }
       if (has20) {
         upD += ` L${x20.toFixed(1)},${yOf(tmR20.high).toFixed(1)}`;
         loD += ` L${x20.toFixed(1)},${yOf(tmR20.low).toFixed(1)}`;
@@ -1406,7 +1453,19 @@
         }));
       });
 
-      // Vertical error bars at 1M / 3M targets
+      // Vertical error bars at 1W / 1M / 3M targets
+      if (has5) {
+        plotGroup.appendChild(svgEl('line', {
+          x1: x5, x2: x5, y1: yOf(tmR5.high), y2: yOf(tmR5.low),
+          stroke: '#06b6d4', 'stroke-width': 2.0, 'stroke-dasharray': '3 3'
+        }));
+        [tmR5.low, tmR5.high].forEach((bv) => {
+          plotGroup.appendChild(svgEl('line', {
+            x1: x5 - 4.5, x2: x5 + 4.5, y1: yOf(bv), y2: yOf(bv),
+            stroke: '#06b6d4', 'stroke-width': 1.7
+          }));
+        });
+      }
       if (has20) {
         plotGroup.appendChild(svgEl('line', {
           x1: x20, x2: x20, y1: yOf(tmR20.high), y2: yOf(tmR20.low),
@@ -1465,6 +1524,23 @@
       const clampLabelX = (xx) => Math.max(pad.l + 55, Math.min(W - pad.r - 55, xx));
 
       // Prediction dots, actual rings, and callouts
+      if (has5) {
+        svg.appendChild(svgEl('circle', {
+          cx: x5, cy: yOf(tmR5.actual), r: 5,
+          fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 1.8
+        }));
+        svg.appendChild(svgEl('circle', {
+          cx: x5, cy: yOf(tmR5.pred), r: 5.5,
+          fill: tmR5.inBand ? '#059669' : '#ea580c', stroke: '#ffffff', 'stroke-width': 1.6
+        }));
+        const y5Off = (has20 && Math.abs(yOf(tmR5.pred) - yOf(tmR20.pred)) < 22) ? 18 : -11;
+        svg.appendChild(svgEl('text', {
+          x: clampLabelX(x5), y: clampY(yOf(tmR5.pred) + y5Off),
+          'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700,
+          fill: '#0e7490',
+          style: 'paint-order:stroke;stroke:rgba(255,255,255,0.92);stroke-width:4px;stroke-linejoin:round;'
+        }, `1W ${fmtPrice(tmR5.pred, ticker)} (${tmR5.inBand ? '적중' : '이탈'})`));
+      }
       if (has20) {
         svg.appendChild(svgEl('circle', {
           cx: x20, cy: yOf(tmR20.actual), r: 5.5,
@@ -1506,23 +1582,28 @@
         ? { l: 58, r: 165, t: 22, b: 30 }
         : { l: 42, r: 16, t: 10, b: 18 };
 
-      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${target.name} 과거 검증 및 1개월·3개월 예측 차트` });
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${target.name} 과거 검증 및 1주·1개월·3개월 예측 차트` });
 
       const hist = target.history || [];
+      const f5 = target.f5;
       const f20 = target.f20;
       const f60 = target.f60;
       if (!hist.length || !f20 || !f60) return svg;
 
       const tmActive = Boolean(large && tmDate);
+      const tmR5 = tmActive ? findRecordForEvalDate(target.bt_hist_5d, tmDate, 2) : null;
       const tmR20 = tmActive ? findRecordForEvalDate(target.bt_hist_20d, tmDate, 4) : null;
       const tmR60 = tmActive ? findRecordForEvalDate(target.bt_hist_60d, tmDate, 7) : null;
 
-      // Core Y domain from actual history + 1M/3M future tolerance
+      // Core Y domain from actual history + 1W/1M/3M future tolerance
       const coreVals = hist.map((d) => Number(d[1]));
-      [
-        f20.pred_level_low, f20.pred_level, f20.pred_level_high,
-        f60.pred_level_low, f60.pred_level, f60.pred_level_high
-      ].forEach((v) => { if (v != null && Number.isFinite(Number(v))) coreVals.push(Number(v)); });
+      const fList = [f20, f60];
+      if (f5) fList.unshift(f5);
+      fList.forEach((fh) => {
+        [fh.pred_level_low, fh.pred_level, fh.pred_level_high].forEach((v) => {
+          if (v != null && Number.isFinite(Number(v))) coreVals.push(Number(v));
+        });
+      });
 
       let coreMin = Math.min(...coreVals);
       let coreMax = Math.max(...coreVals);
@@ -1533,6 +1614,7 @@
       const softLo = coreMin - coreSpan * 0.45;
       const softHi = coreMax + coreSpan * 0.45;
       const activeBt = [];
+      if (histOverlay === '5') activeBt.push(...(target.bt_hist_5d || []));
       if (histOverlay === '20' || histOverlay === 'both') activeBt.push(...(target.bt_hist_20d || []));
       if (histOverlay === '60' || histOverlay === 'both') activeBt.push(...(target.bt_hist_60d || []));
       for (const row of activeBt) {
@@ -1541,7 +1623,7 @@
           if (Number.isFinite(nv)) yVals.push(Math.max(softLo, Math.min(softHi, nv)));
         });
       }
-      [tmR20, tmR60].forEach((rec) => {
+      [tmR5, tmR20, tmR60].forEach((rec) => {
         if (!rec) return;
         [rec.pred, rec.low, rec.high].forEach((nv) => {
           if (Number.isFinite(nv)) yVals.push(Math.max(softLo, Math.min(softHi, nv)));
@@ -1571,6 +1653,7 @@
       svg.appendChild(defs);
 
       const xToday = xOf(nHist - 1);
+      const x1w = xOf((nHist - 1) + 5);
       const x1m = xOf((nHist - 1) + 20);
       const x3m = xOf((nHist - 1) + 60);
 
@@ -1611,22 +1694,31 @@
           horizonLabel: '1M', hoverGroup, pad, W, H, ticker: target.ticker
         });
       }
+      if (histOverlay === '5') {
+        drawHistoricalOosLayer(plotGroup, hist, target.bt_hist_5d, xOf, yOf, {
+          large, color: '#0891b2', fillRgba: 'rgba(8, 145, 178, 0.13)',
+          dash: large ? '3 3' : '2 2', showDots: true, dim: tmActive,
+          horizonLabel: '1W', hoverGroup, pad, W, H, ticker: target.ticker
+        });
+      }
 
       // Future forecast group (dimmed when Time-Machine inspects a past date)
       const futureGroup = svgEl('g', { opacity: tmActive ? 0.28 : 1 });
       plotGroup.appendChild(futureGroup);
 
-      // Future forecast area shading between upper & lower error trajectories
+      // Future forecast area shading between upper & lower error trajectories (오늘 -> 1W -> 1M -> 3M)
       const curY = Number(hist[nHist - 1][1]);
-      const bandPts = [
-        `${xToday.toFixed(1)},${yOf(curY).toFixed(1)}`,
+      const bandPtsArr = [`${xToday.toFixed(1)},${yOf(curY).toFixed(1)}`];
+      if (f5) bandPtsArr.push(`${x1w.toFixed(1)},${yOf(f5.pred_level_high).toFixed(1)}`);
+      bandPtsArr.push(
         `${x1m.toFixed(1)},${yOf(f20.pred_level_high).toFixed(1)}`,
         `${x3m.toFixed(1)},${yOf(f60.pred_level_high).toFixed(1)}`,
         `${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`,
         `${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)}`
-      ].join(' ');
+      );
+      if (f5) bandPtsArr.push(`${x1w.toFixed(1)},${yOf(f5.pred_level_low).toFixed(1)}`);
       futureGroup.appendChild(svgEl('polygon', {
-        points: bandPts,
+        points: bandPtsArr.join(' '),
         fill: 'rgba(29, 78, 216, 0.08)'
       }));
 
@@ -1659,9 +1751,13 @@
         d: histPath, fill: 'none', stroke: '#1e293b', 'stroke-width': large ? 2.2 : 1.5, 'stroke-linejoin': 'round'
       }));
 
-      // Future dashed upper & lower error lines (오늘 -> 1M -> 3M)
-      const upperPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level_high).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_high).toFixed(1)}`;
-      const lowerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`;
+      // Future dashed upper & lower error lines (오늘 -> 1W -> 1M -> 3M)
+      const upperPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)}` +
+        (f5 ? ` L${x1w.toFixed(1)},${yOf(f5.pred_level_high).toFixed(1)}` : '') +
+        ` L${x1m.toFixed(1)},${yOf(f20.pred_level_high).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_high).toFixed(1)}`;
+      const lowerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)}` +
+        (f5 ? ` L${x1w.toFixed(1)},${yOf(f5.pred_level_low).toFixed(1)}` : '') +
+        ` L${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`;
       [upperPath, lowerPath].forEach((dStr) => {
         futureGroup.appendChild(svgEl('path', {
           d: dStr, fill: 'none', stroke: '#94a3b8',
@@ -1670,11 +1766,13 @@
         }));
       });
 
-      // Vertical dashed error bars at 1M & 3M
-      [
+      // Vertical dashed error bars at 1W, 1M & 3M
+      const errBars = [
         [x1m, f20.pred_level_low, f20.pred_level_high, '#60a5fa'],
         [x3m, f60.pred_level_low, f60.pred_level_high, '#a78bfa']
-      ].forEach(([xx, lo, hi, col]) => {
+      ];
+      if (f5) errBars.unshift([x1w, f5.pred_level_low, f5.pred_level_high, '#06b6d4']);
+      errBars.forEach(([xx, lo, hi, col]) => {
         futureGroup.appendChild(svgEl('line', {
           x1: xx, x2: xx, y1: yOf(hi), y2: yOf(lo),
           stroke: col, 'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '3 3'
@@ -1688,14 +1786,17 @@
         });
       });
 
-      // Center dashed trajectory (오늘 -> 1M pred -> 3M pred)
-      const centerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level).toFixed(1)}`;
+      // Center dashed trajectory (오늘 -> 1W -> 1M -> 3M)
+      const centerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)}` +
+        (f5 ? ` L${x1w.toFixed(1)},${yOf(f5.pred_level).toFixed(1)}` : '') +
+        ` L${x1m.toFixed(1)},${yOf(f20.pred_level).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level).toFixed(1)}`;
       futureGroup.appendChild(svgEl('path', {
         d: centerPath, fill: 'none', stroke: '#475569',
         'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '4 3'
       }));
 
-      // Today & Future 1M / 3M dots
+      // Today & Future 1W / 1M / 3M dots
+      const c1w = f5 ? (f5.pred_return_pct >= 0 ? '#0891b2' : '#dc2626') : '#0891b2';
       const c1m = f20.pred_return_pct >= 0 ? '#1d4ed8' : '#dc2626';
       const c3m = f60.pred_return_pct >= 0 ? '#7c3aed' : '#b91c1c';
 
@@ -1704,6 +1805,13 @@
         fill: '#1e293b', stroke: '#ffffff', 'stroke-width': 1.2,
         opacity: tmActive ? 0.45 : 1
       }));
+      if (f5) {
+        svg.appendChild(svgEl('circle', {
+          cx: x1w, cy: yOf(f5.pred_level), r: large ? 5.2 : 3.0,
+          fill: c1w, stroke: '#ffffff', 'stroke-width': 1.4,
+          opacity: tmActive ? 0.35 : 1
+        }));
+      }
       svg.appendChild(svgEl('circle', {
         cx: x1m, cy: yOf(f20.pred_level), r: large ? 6 : 3.5,
         fill: c1m, stroke: '#ffffff', 'stroke-width': 1.6,
@@ -1718,6 +1826,15 @@
       if (large) {
         const clampLabelY = (yy) => Math.max(pad.t + 10, Math.min(H - pad.b - 6, yy));
         const labelOpacity = tmActive ? 0.45 : 1;
+        if (f5) {
+          const y5Raw = yOf(f5.pred_level);
+          const y5Lbl = (y5Raw < pad.t + 28) ? y5Raw + 17 : y5Raw - 11;
+          svg.appendChild(svgEl('text', {
+            x: x1w, y: clampLabelY(y5Lbl), 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 700, fill: c1w, opacity: labelOpacity,
+            style: 'paint-order:stroke;stroke:rgba(255,255,255,0.92);stroke-width:3.5px;stroke-linejoin:round;'
+          }, `1W ${fmtPrice(f5.pred_level, target.ticker)} (${fmtPct(f5.pred_return_pct, 1)})`));
+        }
+
         svg.appendChild(svgEl('text', {
           x: x1m + 9, y: clampLabelY(yOf(f20.pred_level) + 4), 'font-size': 11, 'font-weight': 700, fill: c1m, opacity: labelOpacity
         }, `1M: ${fmtPrice(f20.pred_level, target.ticker)} (${fmtPct(f20.pred_return_pct, 1)})`));
@@ -1736,7 +1853,7 @@
 
         // Rewound Time-Machine forecast fan overlaid on historical solid curve
         if (tmActive) {
-          drawTimeMachineOverlay(svg, plotGroup, hist, tmDate, tmR20, tmR60, xOf, yOf, pad, W, H, target.ticker);
+          drawTimeMachineOverlay(svg, plotGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, target.ticker);
         }
 
         if (hoverGroup) {
@@ -1777,10 +1894,15 @@
 
       document.getElementById('badge-version').textContent = d.model_version || '-';
       document.getElementById('meta-line').textContent =
-        `뉴스 기준일: ${d.as_of_news_date} · 생성: ${d.generated_at} · 타깃 ${d.targets?.length || 0}개 (1개월·3개월 동시 표시)`;
+        `뉴스 기준일: ${d.as_of_news_date} · 생성: ${d.generated_at} · 타깃 ${d.targets?.length || 0}개 (1주·1개월·3개월 동시 표시)`;
 
+      const h5 = d.by_horizon?.['5d'] || {};
       const h20 = d.by_horizon?.['20d'] || {};
       const h60 = d.by_horizon?.['60d'] || {};
+      document.getElementById('kpi-5d-hit').textContent = h5.mean_hit_b != null ? `${h5.mean_hit_b}%` : '-';
+      document.getElementById('kpi-5d-sub').textContent =
+        `기준(A) ${h5.mean_hit_a ?? '-'}% · MAE ${h5.mean_mae_b ?? '-'}%p · Brier ${h5.mean_brier_b ?? '-'}`;
+
       document.getElementById('kpi-20d-hit').textContent = h20.mean_hit_b != null ? `${h20.mean_hit_b}%` : '-';
       document.getElementById('kpi-20d-sub').textContent =
         `기준(A) ${h20.mean_hit_a ?? '-'}% · MAE ${h20.mean_mae_b ?? '-'}%p · Brier ${h20.mean_brier_b ?? '-'}`;
@@ -1789,19 +1911,24 @@
       document.getElementById('kpi-60d-sub').textContent =
         `기준(A) ${h60.mean_hit_a ?? '-'}% · MAE ${h60.mean_mae_b ?? '-'}%p · Brier ${h60.mean_brier_b ?? '-'}`;
 
+      const rb5 = d.ranking_backtest?.['5d']?.non_vix_20 || {};
       const rb20 = d.ranking_backtest?.['20d']?.non_vix_20 || {};
       const rb60 = d.ranking_backtest?.['60d']?.non_vix_20 || {};
+      const fmtSpd = (v) => (v == null ? '-' : `${v >= 0 ? '+' : ''}${v}%p`);
       document.getElementById('kpi-spread').textContent =
-        rb20.mean_spread_pct != null ? `1M +${rb20.mean_spread_pct}%p / 3M +${rb60.mean_spread_pct}%p` : '-';
+        rb20.mean_spread_pct != null
+          ? `1W ${fmtSpd(rb5.mean_spread_pct)} / 1M ${fmtSpd(rb20.mean_spread_pct)} / 3M ${fmtSpd(rb60.mean_spread_pct)}`
+          : '-';
       document.getElementById('kpi-spread-sub').textContent =
-        `주간 승률: 1M ${rb20.spread_win_rate_pct ?? '-'}% · 3M ${rb60.spread_win_rate_pct ?? '-'}% (비-VIX 20)`;
+        `주간 승률: 1W ${rb5.spread_win_rate_pct ?? '-'}% · 1M ${rb20.spread_win_rate_pct ?? '-'}% · 3M ${rb60.spread_win_rate_pct ?? '-'}%`;
 
       const sb = d.scoreboard || {};
       document.getElementById('kpi-log').textContent = `${sb.total_logged ?? 0}건 누적`;
+      const m5 = sb.by_horizon?.['5d'] || {};
       const m20 = sb.by_horizon?.['20d'] || {};
       document.getElementById('kpi-log-sub').textContent = (sb.matured_count || 0) > 0
-        ? `만기 채점 ${sb.matured_count}건 (1M ${m20.hit_rate_b ?? '-'}%) · 대기 ${sb.pending_count}`
-        : `만기 도래 0건 · 20d/60d 만기 대기 ${sb.pending_count ?? 0}건`;
+        ? `만기 채점 ${sb.matured_count}건 (1W ${m5.hit_rate_b ?? '-'}% · 1M ${m20.hit_rate_b ?? '-'}%) · 대기 ${sb.pending_count}`
+        : `만기 도래 0건 · 5d/20d/60d 만기 대기 ${sb.pending_count ?? 0}건`;
     }
 
     function syncTimeMachineUi(t) {
@@ -1845,19 +1972,25 @@
       if (!state.tmDate) {
         const lastHistDt = t.history?.[t.history.length - 1]?.[0] || t.f20.as_of_trading_date;
         const msg = document.createElement('span');
-        msg.textContent = `기준일: 오늘 (${lastHistDt}) — 오른쪽 부채꼴이 오늘 기준 향후 1M·3M 예측입니다. 슬라이더를 왼쪽으로 움직이거나 과거 점에 마우스를 올려 보세요.`;
+        msg.textContent = `기준일: 오늘 (${lastHistDt}) — 오른쪽 부채꼴이 오늘 기준 향후 1W·1M·3M 예측입니다. 슬라이더를 왼쪽으로 움직이거나 과거 점에 마우스를 올려 보세요.`;
         readout.appendChild(msg);
         return;
       }
 
+      const r5 = findRecordForEvalDate(t.bt_hist_5d, state.tmDate, 2);
       const r20 = findRecordForEvalDate(t.bt_hist_20d, state.tmDate, 4);
       const r60 = findRecordForEvalDate(t.bt_hist_60d, state.tmDate, 7);
-      const refRec = r20 || r60;
+      const refRec = r5 || r20 || r60;
       const head = document.createElement('strong');
       head.style.color = '#1d4ed8';
       head.textContent = `타임머신 기준일: ${state.tmDate} (출발가 ${refRec ? fmtPrice(refRec.baseClose, t.ticker) : '-'})`;
       readout.appendChild(head);
 
+      if (r5) {
+        const s5 = document.createElement('span');
+        s5.textContent = `1W(${r5.targetDt}) 예상 ${fmtPrice(r5.pred, t.ticker)} [${fmtPrice(r5.low, t.ticker)}~${fmtPrice(r5.high, t.ticker)}] · 실제 ${fmtPrice(r5.actual, t.ticker)} (${r5.inBand ? '공차 내 적중' : '공차 이탈'})`;
+        readout.appendChild(s5);
+      }
       if (r20) {
         const s20 = document.createElement('span');
         s20.textContent = `1M(${r20.targetDt}) 예상 ${fmtPrice(r20.pred, t.ticker)} [${fmtPrice(r20.low, t.ticker)}~${fmtPrice(r20.high, t.ticker)}] · 실제 ${fmtPrice(r20.actual, t.ticker)} (${r20.inBand ? '공차 내 적중' : '공차 이탈'})`;
@@ -1883,21 +2016,28 @@
       syncTimeMachineUi(t);
       hideChartTooltip();
 
+      const f5 = t.f5;
       const f20 = t.f20;
       const f60 = t.f60;
-      document.getElementById('featured-title').textContent = `${t.name} (${t.ticker}) — 최근 6개월 실측 및 1M·3M 예측`;
+      document.getElementById('featured-title').textContent = `${t.name} (${t.ticker}) — 최근 6개월 실측 및 1W·1M·3M 예측`;
       document.getElementById('featured-sub').textContent = state.tmDate
         ? `타임머신 기준일 ${state.tmDate} 과거 시점 예측 부채꼴 표시 중 · 점에 마우스를 올리면 상세 출발→목표선을 볼 수 있습니다`
         : `거래 기준일 ${f20.as_of_trading_date} · 현재가 ${fmtPrice(f20.current_level, t.ticker)} · 과거 점 Hover로 출발→목표 연결선, 아래 슬라이더로 과거 시점 되감기`;
 
       const stats = document.getElementById('featured-stats');
       stats.replaceChildren();
-      [
+      const chipTexts = [];
+      if (f5) {
+        chipTexts.push(`1W 미래: ${fmtPrice(f5.pred_level, t.ticker)} (${fmtPct(f5.pred_return_pct, 1)} · ${f5.prob_up_pct}%)`);
+        chipTexts.push(`1W 과거 공차내: ${t.in_band_5d_pct != null ? t.in_band_5d_pct + '%' : '-'} (${(t.bt_hist_5d || []).length}회)`);
+      }
+      chipTexts.push(
         `1M 미래: ${fmtPrice(f20.pred_level, t.ticker)} (${fmtPct(f20.pred_return_pct, 1)} · ${f20.prob_up_pct}%)`,
         `1M 과거 공차내: ${t.in_band_20d_pct != null ? t.in_band_20d_pct + '%' : '-'} (${(t.bt_hist_20d || []).length}회)`,
         `3M 미래: ${fmtPrice(f60.pred_level, t.ticker)} (${fmtPct(f60.pred_return_pct, 1)} · ${f60.prob_up_pct}%)`,
         `3M 과거 공차내: ${t.in_band_60d_pct != null ? t.in_band_60d_pct + '%' : '-'} (${(t.bt_hist_60d || []).length}회)`
-      ].forEach((txt) => {
+      );
+      chipTexts.forEach((txt) => {
         const div = document.createElement('div');
         div.className = 'stat-chip';
         div.textContent = txt;
@@ -1912,7 +2052,7 @@
 
     function renderMiniGrid() {
       const list = filteredTargets();
-      document.getElementById('grid-title').textContent = `타깃별 예측 차트 (${list.length}개 · 1개월/3개월 동시 표시)`;
+      document.getElementById('grid-title').textContent = `타깃별 예측 차트 (${list.length}개 · 1주·1개월·3개월 동시 표시)`;
       const grid = document.getElementById('mini-grid');
       grid.replaceChildren();
 
@@ -1939,14 +2079,14 @@
 
         const metrics = document.createElement('div');
         metrics.className = 'mini-metrics';
-        [
-          { label: '1M', f: t.f20 },
-          { label: '3M', f: t.f60 }
-        ].forEach(({ label, f }) => {
+        const pillItems = [];
+        if (t.f5) pillItems.push({ label: '1W', f: t.f5 });
+        pillItems.push({ label: '1M', f: t.f20 }, { label: '3M', f: t.f60 });
+        pillItems.forEach(({ label, f }) => {
           const pill = document.createElement('div');
           pill.className = 'mini-pill';
           const lEl = document.createElement('span');
-          lEl.textContent = `${label} (${f.prob_up_pct}%)`;
+          lEl.textContent = `${label} ${Math.round(f.prob_up_pct)}%`;
           const rEl = document.createElement('span');
           rEl.className = f.pred_return_pct >= 0 ? 'pos' : 'neg';
           rEl.textContent = fmtPct(f.pred_return_pct, 1);
@@ -1988,24 +2128,31 @@
 
       const d = state.data;
       const sc = state.scope;
+      fill('rank-5-top', d.relative_ranking?.['5d']?.[sc]?.top5);
+      fill('rank-5-bot', d.relative_ranking?.['5d']?.[sc]?.bottom5);
       fill('rank-20-top', d.relative_ranking?.['20d']?.[sc]?.top5);
       fill('rank-20-bot', d.relative_ranking?.['20d']?.[sc]?.bottom5);
       fill('rank-60-top', d.relative_ranking?.['60d']?.[sc]?.top5);
       fill('rank-60-bot', d.relative_ranking?.['60d']?.[sc]?.bottom5);
 
-      const bt20 = d.ranking_backtest?.['20d']?.[sc];
-      const bt60 = d.ranking_backtest?.['60d']?.[sc];
-      document.getElementById('rank-bt-20d').textContent = bt20 ? `Spread +${bt20.mean_spread_pct}%p · 승률 ${bt20.spread_win_rate_pct}%` : '-';
-      document.getElementById('rank-bt-60d').textContent = bt60 ? `Spread +${bt60.mean_spread_pct}%p · 승률 ${bt60.spread_win_rate_pct}%` : '-';
+      const fmtRankBt = (bt) => {
+        if (!bt || bt.mean_spread_pct == null) return '-';
+        const sgn = bt.mean_spread_pct >= 0 ? '+' : '';
+        return `Spread ${sgn}${bt.mean_spread_pct}%p · 승률 ${bt.spread_win_rate_pct}%`;
+      };
+      document.getElementById('rank-bt-5d').textContent = fmtRankBt(d.ranking_backtest?.['5d']?.[sc]);
+      document.getElementById('rank-bt-20d').textContent = fmtRankBt(d.ranking_backtest?.['20d']?.[sc]);
+      document.getElementById('rank-bt-60d').textContent = fmtRankBt(d.ranking_backtest?.['60d']?.[sc]);
     }
 
     function renderTable() {
       const list = filteredTargets();
-      document.getElementById('table-heading').textContent = `타깃별 1개월 · 3개월 통합 비교표 (${list.length}개)`;
+      document.getElementById('table-heading').textContent = `타깃별 1주 · 1개월 · 3개월 통합 비교표 (${list.length}개)`;
       for (const header of table.tHead.rows[0].cells) header.removeAttribute('aria-sort');
 
       tbody.replaceChildren();
       for (const t of list) {
+        const f5 = t.f5;
         const f20 = t.f20;
         const f60 = t.f60;
         if (!f20 || !f60) continue;
@@ -2025,6 +2172,17 @@
         tdCur.className = 'num';
         tdCur.dataset.value = String(f20.current_level);
         tdCur.textContent = fmtPrice(f20.current_level, t.ticker);
+
+        const td1wRet = document.createElement('td');
+        if (f5) {
+          td1wRet.className = `num ${f5.pred_return_pct >= 0 ? 'pos' : 'neg'}`;
+          td1wRet.dataset.value = String(f5.pred_return_pct);
+          td1wRet.textContent = `${fmtPrice(f5.pred_level, t.ticker)} (${fmtPct(f5.pred_return_pct, 1)} · ${f5.prob_up_pct}%)`;
+        } else {
+          td1wRet.className = 'num';
+          td1wRet.dataset.value = '0';
+          td1wRet.textContent = '-';
+        }
 
         const td1Ret = document.createElement('td');
         td1Ret.className = `num ${f20.pred_return_pct >= 0 ? 'pos' : 'neg'}`;
@@ -2052,13 +2210,18 @@
         p3.textContent = `${f60.prob_up_pct}% (BT ${f60.bt_hit_b ?? '-'}%)`;
         td3Prob.appendChild(p3);
 
+        const tdBand1w = document.createElement('td');
+        tdBand1w.textContent = f5
+          ? `${fmtPrice(f5.pred_level_low, t.ticker)} ~ ${fmtPrice(f5.pred_level_high, t.ticker)}`
+          : '-';
+
         const tdBand1 = document.createElement('td');
         tdBand1.textContent = `${fmtPrice(f20.pred_level_low, t.ticker)} ~ ${fmtPrice(f20.pred_level_high, t.ticker)}`;
 
         const tdBand3 = document.createElement('td');
         tdBand3.textContent = `${fmtPrice(f60.pred_level_low, t.ticker)} ~ ${fmtPrice(f60.pred_level_high, t.ticker)}`;
 
-        tr.append(th, tdGrp, tdCur, td1Ret, td1Prob, td3Ret, td3Prob, tdBand1, tdBand3);
+        tr.append(th, tdGrp, tdCur, td1wRet, td1Ret, td1Prob, td3Ret, td3Prob, tdBand1w, tdBand1, tdBand3);
         tr.addEventListener('click', () => {
           state.selectedTicker = t.ticker;
           for (const row of tbody.rows) row.classList.toggle('selected', row.dataset.ticker === t.ticker);
@@ -2070,16 +2233,21 @@
     }
 
     function renderDetail(t) {
-      document.getElementById('detail-title').textContent = `${t.name} (${t.ticker}) — 1M · 3M 주요 요인 및 로그`;
-      document.getElementById('detail-meta').textContent =
-        `1M 전략: ${t.f20.strategy} (${t.f20.n_train}일) · 3M 전략: ${t.f60.strategy} (${t.f60.n_train}일)`;
+      document.getElementById('detail-title').textContent = `${t.name} (${t.ticker}) — 1W · 1M · 3M 주요 요인 및 로그`;
+      const metaParts = [];
+      if (t.f5) metaParts.push(`1W 전략: ${t.f5.strategy} (${t.f5.n_train}일)`);
+      metaParts.push(`1M 전략: ${t.f20.strategy} (${t.f20.n_train}일)`, `3M 전략: ${t.f60.strategy} (${t.f60.n_train}일)`);
+      document.getElementById('detail-meta').textContent = metaParts.join(' · ');
 
       const drv = document.getElementById('detail-drivers');
       drv.replaceChildren();
-      [
+      const drvCols = [];
+      if (t.f5) drvCols.push({ title: '1주 (5d) TOP 3 요인', items: t.f5.top_drivers || [] });
+      drvCols.push(
         { title: '1개월 (20d) TOP 3 요인', items: t.f20.top_drivers || [] },
         { title: '3개월 (60d) TOP 3 요인', items: t.f60.top_drivers || [] }
-      ].forEach(({ title, items }) => {
+      );
+      drvCols.forEach(({ title, items }) => {
         const col = document.createElement('div');
         col.className = 'driver-col';
         const h3 = document.createElement('h3');
@@ -2102,9 +2270,10 @@
       const hb = document.getElementById('detail-history-tbody');
       hb.replaceChildren();
       const merged = [
+        ...(t.log_5d || []).map((x) => ({ ...x, h: '1W' })),
         ...(t.log_20d || []).map((x) => ({ ...x, h: '1M' })),
         ...(t.log_60d || []).map((x) => ({ ...x, h: '3M' }))
-      ].sort((a, b) => (b.d || '').localeCompare(a.d || '') || a.h.localeCompare(b.h)).slice(0, 12);
+      ].sort((a, b) => (b.d || '').localeCompare(a.d || '') || a.h.localeCompare(b.h)).slice(0, 15);
 
       for (const item of merged) {
         const tr = document.createElement('tr');
