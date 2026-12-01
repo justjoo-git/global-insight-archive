@@ -134,7 +134,7 @@
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
       gap: 12px;
     }
 
@@ -267,7 +267,7 @@
       position: absolute;
       pointer-events: none;
       z-index: 20;
-      max-width: 340px;
+      max-width: min(340px, calc(100% - 16px));
       background: rgba(15, 23, 42, 0.94);
       color: #f8fafc;
       border-radius: 8px;
@@ -369,7 +369,7 @@
     /* Mini Chart Grid */
     .mini-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
       gap: 12px;
     }
 
@@ -436,7 +436,7 @@
     /* Simultaneous 1M & 3M Ranking Grid */
     .ranking-dual-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
       gap: 14px;
     }
 
@@ -716,7 +716,7 @@
 
     .bottom-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
       gap: 16px;
     }
 
@@ -797,6 +797,49 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 12px;
+    }
+
+    .mobile-chart-hint {
+      display: none;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    @media (max-width: 680px) {
+      body { padding: 12px 10px 36px; }
+      header.page-header { padding: 13px 12px; gap: 10px; }
+      .title-group h1 { font-size: 1.08rem; }
+      .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 8px; }
+      .kpi-card, .panel-card { padding: 13px 12px; }
+      .kpi-value { font-size: 1.16rem; }
+      .featured-stats { font-size: 0.76rem; gap: 6px; }
+      .stat-chip { padding: 4px 8px; }
+      .btn { padding: 6px 10px; font-size: 0.8rem; }
+
+      dialog.chart-modal {
+        width: 96vw;
+        max-height: 94dvh;
+        padding: 14px 12px;
+        border-radius: 12px;
+      }
+
+      #featured-chart-box {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #featured-chart-box svg {
+        min-width: 660px;
+      }
+
+      .mobile-chart-hint {
+        display: block;
+      }
+
+      .timemachine-slider-wrap input[type="range"] {
+        min-height: 32px;
+      }
     }
   </style>
 </head>
@@ -1057,6 +1100,7 @@
       <div class="svg-box" id="featured-chart-box"></div>
       <div class="chart-tooltip" id="chart-tooltip" role="status" hidden></div>
     </div>
+    <div class="mobile-chart-hint">좌우로 스크롤해 전체 기간을 확인하고, 과거 예측 점을 탭하면 출발→목표선과 수치가 표시됩니다.</div>
 
     <div class="timemachine-bar" aria-label="타임머신 기준일 되감기">
       <div class="timemachine-controls">
@@ -1409,6 +1453,10 @@
             hitG.addEventListener('mouseenter', activate);
             hitG.addEventListener('mousemove', (evt) => showChartTooltip(evt, hitG, p, ticker));
             hitG.addEventListener('focus', activate);
+            hitG.addEventListener('click', (evt) => {
+              evt.stopPropagation();
+              activate(null);
+            });
             hitG.addEventListener('mouseleave', deactivate);
             hitG.addEventListener('blur', deactivate);
             plotGroup.appendChild(hitG);
@@ -1892,6 +1940,10 @@
           svg.appendChild(hoverGroup);
         }
         svg.addEventListener('mouseleave', () => {
+          if (hoverGroup) hoverGroup.replaceChildren();
+          hideChartTooltip();
+        });
+        svg.addEventListener('click', () => {
           if (hoverGroup) hoverGroup.replaceChildren();
           hideChartTooltip();
         });
