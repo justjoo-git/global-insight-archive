@@ -1035,9 +1035,9 @@
     <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
       <div class="chart-legend" style="margin-bottom:0;">
         <span class="legend-item"><span class="legend-line"></span>실제 지수</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#0891b2;"></span>과거 1W 예측·공차</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#0d9488;"></span>과거 3M 예측·공차</span>
+        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#2563eb;border-top-width:2.5px;"></span>과거 1W 예측·공차(진함)</span>
+        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차(중간)</span>
+        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#7c3aed;opacity:0.6;"></span>과거 3M 예측·공차(연함)</span>
         <span class="legend-item"><span class="legend-dot" style="background:#059669;"></span>공차 내 적중</span>
         <span class="legend-item"><span class="legend-dot" style="background:#ea580c;"></span>공차 이탈</span>
         <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
@@ -1323,7 +1323,7 @@
     }
 
     function drawHistoricalOosLayer(plotGroup, hist, btRows, xOf, yOf, {
-      large, color, fillRgba, dash, showDots, dim = false,
+      large, color, fillRgba, dash, showDots, dim = false, lineOpacity = 0.78,
       horizonLabel = '1M', hoverGroup = null, pad = null, W = 900, H = 320, ticker = ''
     }) {
       if (!btRows || !btRows.length) return;
@@ -1366,20 +1366,20 @@
           plotGroup.appendChild(svgEl('path', {
             d: dStr, fill: 'none', stroke: color,
             'stroke-width': large ? 1.25 : 0.9,
-            'stroke-dasharray': dash, opacity: (dim ? 0.32 : 0.78)
+            'stroke-dasharray': dash, opacity: (dim ? 0.28 : lineOpacity)
           }));
         });
         plotGroup.appendChild(svgEl('path', {
           d: midPath, fill: 'none', stroke: color,
-          'stroke-width': large ? 1.6 : 1.15,
-          'stroke-dasharray': large ? '5 3' : '3 2', opacity: (dim ? 0.35 : 0.95)
+          'stroke-width': large ? 1.65 : 1.15,
+          'stroke-dasharray': large ? '5 3' : '3 2', opacity: (dim ? 0.35 : Math.min(1, lineOpacity + 0.16))
         }));
       }
 
       if (showDots) {
         const hoverFill = horizonLabel === '1W'
-          ? 'rgba(8, 145, 178, 0.18)'
-          : (horizonLabel === '1M' ? 'rgba(217, 119, 6, 0.18)' : 'rgba(13, 148, 136, 0.16)');
+          ? 'rgba(37, 99, 235, 0.24)'
+          : (horizonLabel === '1M' ? 'rgba(217, 119, 6, 0.18)' : 'rgba(124, 58, 237, 0.14)');
         pts.forEach((p) => {
           const dotCol = p.inBand ? '#059669' : '#ea580c';
           if (large && p.evalDt && hoverGroup && pad) {
@@ -1711,25 +1711,25 @@
       svg.appendChild(plotGroup);
       const hoverGroup = large ? svgEl('g', { class: 'hover-overlay', 'pointer-events': 'none' }) : null;
 
-      // Historical OOS prediction + tolerance layers (drawn under actual price line)
+      // Historical OOS prediction + tolerance layers (3M very light -> 1M medium -> 1W strongest on top)
       if (histOverlay === '60' || histOverlay === 'both' || histOverlay === 'all') {
         drawHistoricalOosLayer(plotGroup, hist, target.bt_hist_60d, xOf, yOf, {
-          large, color: '#0d9488', fillRgba: 'rgba(13, 148, 136, 0.11)',
-          dash: large ? '4 3' : '2 2', showDots: true, dim: tmActive,
+          large, color: '#7c3aed', fillRgba: 'rgba(124, 58, 237, 0.055)',
+          dash: large ? '4 3' : '2 2', showDots: true, dim: tmActive, lineOpacity: 0.48,
           horizonLabel: '3M', hoverGroup, pad, W, H, ticker: target.ticker
         });
       }
       if (histOverlay === '20' || histOverlay === 'both' || histOverlay === 'all') {
         drawHistoricalOosLayer(plotGroup, hist, target.bt_hist_20d, xOf, yOf, {
-          large, color: '#d97706', fillRgba: 'rgba(217, 119, 6, 0.13)',
-          dash: large ? '3 3' : '2 2', showDots: true, dim: tmActive,
+          large, color: '#d97706', fillRgba: 'rgba(217, 119, 6, 0.14)',
+          dash: large ? '3 3' : '2 2', showDots: true, dim: tmActive, lineOpacity: 0.75,
           horizonLabel: '1M', hoverGroup, pad, W, H, ticker: target.ticker
         });
       }
       if (histOverlay === '5' || histOverlay === 'all') {
         drawHistoricalOosLayer(plotGroup, hist, target.bt_hist_5d, xOf, yOf, {
-          large, color: '#0891b2', fillRgba: 'rgba(8, 145, 178, 0.13)',
-          dash: large ? '3 3' : '2 2', showDots: true, dim: tmActive,
+          large, color: '#2563eb', fillRgba: 'rgba(37, 99, 235, 0.24)',
+          dash: large ? '3 2' : '2 1.5', showDots: true, dim: tmActive, lineOpacity: 0.90,
           horizonLabel: '1W', hoverGroup, pad, W, H, ticker: target.ticker
         });
       }
