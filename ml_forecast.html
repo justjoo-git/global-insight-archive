@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>ML 시장·섹터 전망 (1개월·3개월 동시 차트)</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #f1f4f8;
+      --border: #dfe4ec;
+      --text: #111827;
+      --muted: #5b6472;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --m3-accent: #7c3aed;
+      --m3-soft: #f5f3ff;
+      --bull: #1d4ed8;
+      --bull-bg: #eff6ff;
+      --bear: #dc2626;
+      --bear-bg: #fef2f2;
+      --neutral: #4b5563;
+      --neutral-bg: #f3f4f6;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px 18px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-inline-size: 1400px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    .sr-only-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    header.page-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .badge.unlisted {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .meta-line {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-block-size: 36px;
+    }
+
+    .btn:hover { background: var(--surface-subtle); }
+    .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .alert-banner {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 0.9rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card, .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-label {
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.06rem;
+      font-weight: 700;
+    }
+
+    .hint {
+      font-size: 0.81rem;
+      color: var(--muted);
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Featured Chart */
+    .featured-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .featured-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-chip {
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      display: inline-block;
+      width: 18px;
+      height: 0;
+      border-top: 2px solid #334155;
+    }
+
+    .legend-line.dashed { border-top-style: dashed; border-top-color: #64748b; }
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .svg-box {
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .svg-box svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Mini Chart Grid */
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+
+    .mini-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 13px;
+      background: #fafbfd;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .mini-card:hover {
+      border-color: #93c5fd;
+      background: #ffffff;
+    }
+
+    .mini-card.selected {
+      border-color: var(--primary);
+      background: #ffffff;
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
+    }
+
+    .mini-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .mini-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .mini-price {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 0.77rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-pill {
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid #e5e9f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Simultaneous 1M & 3M Ranking Grid */
+    .ranking-dual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .horizon-rank-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #fafbfd;
+    }
+
+    .horizon-rank-card h3 {
+      margin: 0 0 4px;
+      font-size: 0.95rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .rank-sub-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .rank-sub-cols { grid-template-columns: 1fr; }
+    }
+
+    .rank-list-box h4 {
+      margin: 0 0 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .rank-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 5px;
+    }
+
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      padding: 5px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid #edf0f5;
+      font-variant-numeric: tabular-nums;
+      gap: 6px;
+    }
+
+    /* Responsive + Sortable Table (modern-web-guidance) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(640px, 75vh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    table#forecast-table {
+      width: 100%;
+      min-inline-size: 1060px;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+      --label-2: "그룹";
+      --label-3: "현재 지수";
+      --label-4: "1M 예상(수익률)";
+      --label-5: "1M 확률(BT)";
+      --label-6: "3M 예상(수익률)";
+      --label-7: "3M 확률(BT)";
+      --label-8: "1M 오차범위";
+      --label-9: "3M 오차범위";
+    }
+
+    table#forecast-table caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    table#forecast-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-subtle);
+    }
+
+    table#forecast-table th,
+    table#forecast-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    table#forecast-table thead th {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #374151;
+      border-bottom: 2px solid var(--border);
+      background: var(--surface-subtle);
+    }
+
+    table#forecast-table thead th:has(> button) {
+      padding: 0;
+    }
+
+    table#forecast-table thead th button[command="--sort"] {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      width: 100%;
+      min-block-size: 40px;
+      padding: 9px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    table#forecast-table thead th button[command="--sort"]:hover {
+      background: #e5e9f0;
+    }
+
+    table#forecast-table thead th button[command="--sort"]:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+
+    .sort-icon {
+      flex: 0 0 auto;
+      opacity: 0.35;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    th[aria-sort] .sort-icon {
+      opacity: 1;
+      color: var(--primary);
+    }
+
+    th[aria-sort="descending"] .sort-icon {
+      transform: rotate(180deg);
+    }
+
+    table#forecast-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-weight: 600;
+      border-right: 1px solid #eef0f4;
+    }
+
+    table#forecast-table tbody tr {
+      cursor: pointer;
+      view-transition-name: match-element;
+    }
+
+    table#forecast-table tbody tr:hover td,
+    table#forecast-table tbody tr:hover th {
+      background: #f8fafc;
+    }
+
+    table#forecast-table tbody tr.selected td,
+    table#forecast-table tbody tr.selected th {
+      background: #eff6ff;
+    }
+
+    td.num, th.num { text-align: right; }
+    th.num button { justify-content: flex-end; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.77rem;
+    }
+
+    .pill.bull { background: var(--bull-bg); color: var(--bull); }
+    .pill.bear { background: var(--bear-bg); color: var(--bear); }
+    .pill.neutral { background: var(--neutral-bg); color: var(--neutral); }
+
+    .pos { color: var(--bull); font-weight: 700; }
+    .neg { color: var(--bear); font-weight: 700; }
+
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation: none !important;
+      }
+    }
+
+    @container (width < 600px) {
+      .table-wrapper { max-block-size: none; }
+
+      table#forecast-table,
+      table#forecast-table tbody,
+      table#forecast-table tr,
+      table#forecast-table th,
+      table#forecast-table td {
+        display: block;
+        min-inline-size: 0;
+      }
+
+      table#forecast-table thead { display: none; }
+
+      table#forecast-table tr {
+        margin-block-end: 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      table#forecast-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--surface-subtle);
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      table#forecast-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        text-align: right;
+        white-space: normal;
+      }
+
+      table#forecast-table td::before {
+        font-weight: 600;
+        color: var(--muted);
+        text-align: left;
+      }
+
+      table#forecast-table td:nth-child(2)::before { content: var(--label-2) ": "; }
+      table#forecast-table td:nth-child(3)::before { content: var(--label-3) ": "; }
+      table#forecast-table td:nth-child(4)::before { content: var(--label-4) ": "; }
+      table#forecast-table td:nth-child(5)::before { content: var(--label-5) ": "; }
+      table#forecast-table td:nth-child(6)::before { content: var(--label-6) ": "; }
+      table#forecast-table td:nth-child(7)::before { content: var(--label-7) ": "; }
+      table#forecast-table td:nth-child(8)::before { content: var(--label-8) ": "; }
+      table#forecast-table td:nth-child(9)::before { content: var(--label-9) ": "; }
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+
+    .drivers-dual {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 10px 0 16px;
+    }
+
+    .driver-col h3 {
+      margin: 0 0 6px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .driver-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #fafbfd;
+      border: 1px solid #edf0f5;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-table th, .mini-table td {
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .mini-table th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <div class="title-group">
+        <h1>
+          ML 시장·섹터 전망 (1개월 · 3개월 통합 뷰)
+          <span class="badge" id="badge-version">로딩 중</span>
+          <span class="badge unlisted">비공개 직접 접속용 (메인 미노출)</span>
+        </h1>
+        <p class="meta-line" id="meta-line">데이터를 불러오는 중입니다...</p>
+      </div>
+      <div class="control-group" role="group" aria-label="자산 그룹 필터">
+        <button type="button" class="btn active" data-group="ALL">전체 (21)</button>
+        <button type="button" class="btn" data-group="A. 대표 주가지수">A. 주가지수</button>
+        <button type="button" class="btn" data-group="B. 글로벌 섹터 ETF">B. 글로벌 섹터</button>
+        <button type="button" class="btn" data-group="C. 한국 섹터 ETF">C. 한국 섹터</button>
+        <button type="button" class="btn" data-group="D. 매크로·환율·원자재·변동성">D. 매크로·환율</button>
+      </div>
+    </header>
+
+    <div class="alert-banner" id="error-banner" hidden></div>
+
+    <section class="kpi-grid" aria-label="주요 성능 요약">
+      <article class="kpi-card">
+        <div class="kpi-label">1개월 (20거래일) Walk-Forward</div>
+        <div class="kpi-value" id="kpi-20d-hit">-</div>
+        <div class="kpi-sub" id="kpi-20d-sub">-</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">3개월 (60거래일) Walk-Forward</div>
+        <div class="kpi-value" id="kpi-60d-hit">-</div>
+        <div class="kpi-sub" id="kpi-60d-sub">-</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">상대 강도 랭킹 Spread (TOP5 − BOT5)</div>
+        <div class="kpi-value" id="kpi-spread">-</div>
+        <div class="kpi-sub" id="kpi-spread-sub">-</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">실전 누적 스코어보드</div>
+        <div class="kpi-value" id="kpi-log">-</div>
+        <div class="kpi-sub" id="kpi-log-sub">-</div>
+      </article>
+    </section>
+
+    <section class="panel-card" aria-label="선택 타깃 상세 차트">
+      <div class="featured-header">
+        <div>
+          <h2 id="featured-title" style="margin:0 0 4px; font-size:1.15rem;">선택 타깃 지수 추이 &amp; 1개월·3개월 예측</h2>
+          <div class="hint" id="featured-sub">아래 카드나 표에서 종목을 클릭하면 큰 차트로 자세히 볼 수 있습니다.</div>
+        </div>
+        <div class="featured-stats" id="featured-stats"></div>
+      </div>
+
+      <div class="chart-legend">
+        <span class="legend-item"><span class="legend-line"></span>실제 지수 (최근 6개월)</span>
+        <span class="legend-item"><span class="legend-line dashed"></span>예측 중심 경로</span>
+        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#94a3b8;"></span>예상 오차 상·하한 (점선)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>1개월(20d) 예측 점</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>3개월(60d) 예측 점</span>
+      </div>
+
+      <div class="svg-box" id="featured-chart-box"></div>
+    </section>
+
+    <section class="panel-card" aria-label="타깃별 미니 차트 그리드">
+      <div class="section-header">
+        <h2 id="grid-title">전체 21개 타깃 차트 (1개월 · 3개월 점 &amp; 점선 오차 구간)</h2>
+        <span class="hint">실선 = 과거 6개월 실측 · 점 = 1M/3M 예측 · 점선 = 예상 상·하한 오차</span>
+      </div>
+      <div class="mini-grid" id="mini-grid"></div>
+    </section>
+
+    <section class="panel-card" aria-label="1개월 및 3개월 동시 상대 강도 랭킹">
+      <div class="section-header">
+        <h2>상대 강도 랭킹 TOP 5 vs BOTTOM 5 (1개월 · 3개월 동시 비교)</h2>
+        <div class="control-group" role="group" aria-label="랭킹 범위">
+          <button type="button" class="btn active" data-scope="equity_16">주식·섹터 16</button>
+          <button type="button" class="btn" data-scope="non_vix_20">비-VIX 20</button>
+        </div>
+      </div>
+      <div class="ranking-dual-grid">
+        <div class="horizon-rank-card">
+          <h3><span>1개월 (20거래일 · 예상 수익률 순)</span><span class="hint" id="rank-bt-20d">-</span></h3>
+          <div class="rank-sub-cols">
+            <div class="rank-list-box">
+              <h4 class="pos">강세 TOP 5</h4>
+              <ul class="rank-list" id="rank-20-top"></ul>
+            </div>
+            <div class="rank-list-box">
+              <h4 class="neg">약세 BOTTOM 5</h4>
+              <ul class="rank-list" id="rank-20-bot"></ul>
+            </div>
+          </div>
+        </div>
+        <div class="horizon-rank-card">
+          <h3><span>3개월 (60거래일 · 보정 확률 순)</span><span class="hint" id="rank-bt-60d">-</span></h3>
+          <div class="rank-sub-cols">
+            <div class="rank-list-box">
+              <h4 class="pos">강세 TOP 5</h4>
+              <ul class="rank-list" id="rank-60-top"></ul>
+            </div>
+            <div class="rank-list-box">
+              <h4 class="neg">약세 BOTTOM 5</h4>
+              <ul class="rank-list" id="rank-60-bot"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <div class="section-header">
+        <h2 id="table-heading">21개 타깃 1개월 · 3개월 통합 비교표</h2>
+        <span class="hint">열 제목 클릭 시 정렬 · 행 클릭 시 상단 큰 차트 선택</span>
+      </div>
+
+      <div id="sort-status" class="sr-only-status" role="status" aria-live="polite"></div>
+
+      <div tabindex="0" role="region" aria-labelledby="forecast-table-caption" class="table-wrapper">
+        <table id="forecast-table">
+          <caption id="forecast-table-caption">ML 1개월 및 3개월 예측 통합 비교 표</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>타깃</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>그룹</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="number" class="num">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>현재 지수</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="number" class="num">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>1M 예상(수익률)</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="number" class="num">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>1M 확률(BT)</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="number" class="num">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>3M 예상(수익률)</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col" data-type="number" class="num">
+                <button type="button" commandfor="forecast-table" command="--sort" aria-description="Sortable">
+                  <span>3M 확률(BT)</span>
+                  <svg class="sort-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 2.5 10 8H2z"/></svg>
+                </button>
+              </th>
+              <th scope="col">1M 오차범위</th>
+              <th scope="col">3M 오차범위</th>
+            </tr>
+          </thead>
+          <tbody id="forecast-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="panel-card">
+        <div class="section-header">
+          <h2 id="detail-title">선택 타깃 TOP 3 요인 &amp; 누적 로그</h2>
+          <span class="hint" id="detail-meta">-</span>
+        </div>
+        <div class="drivers-dual" id="detail-drivers"></div>
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>기준일</th>
+              <th>기간</th>
+              <th>버전</th>
+              <th>예상 수익률</th>
+              <th>상승확률</th>
+            </tr>
+          </thead>
+          <tbody id="detail-history-tbody"></tbody>
+        </table>
+      </article>
+
+      <article class="panel-card">
+        <div class="section-header">
+          <h2>누적 실행 배치 이력</h2>
+          <span class="hint" id="log-summary-meta">-</span>
+        </div>
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>뉴스 기준일</th>
+              <th>모델 버전</th>
+              <th>기록 건수</th>
+              <th>기록 시각</th>
+            </tr>
+          </thead>
+          <tbody id="batch-summary-tbody"></tbody>
+        </table>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const state = {
+      group: 'ALL',
+      scope: 'equity_16',
+      selectedTicker: '^KS11',
+      data: null
+    };
+
+    const table = document.getElementById('forecast-table');
+    const tbody = document.getElementById('forecast-tbody');
+    const sortStatus = document.getElementById('sort-status');
+    const collator = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' });
+
+    function svgEl(tag, attrs = {}, text = null) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, String(v));
+      }
+      if (text !== null) el.textContent = text;
+      return el;
+    }
+
+    function fmtPrice(val, ticker) {
+      if (val == null || Number.isNaN(Number(val))) return '-';
+      const n = Number(val);
+      if (ticker && ticker.endsWith('.KS')) {
+        return Math.round(n).toLocaleString('ko-KR');
+      }
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtPct(val, digits = 2) {
+      if (val == null || Number.isNaN(Number(val))) return '-';
+      const n = Number(val);
+      return `${n >= 0 ? '+' : ''}${n.toFixed(digits)}%`;
+    }
+
+    function pillClass(prob) {
+      if (prob >= 53) return 'bull';
+      if (prob <= 47) return 'bear';
+      return 'neutral';
+    }
+
+    function shortGroup(g) {
+      if (!g) return '-';
+      const parts = g.split(' ');
+      return `${parts[0]} ${parts[1] || ''}`;
+    }
+
+    function buildTargetChartSvg(target, { large = false } = {}) {
+      const W = large ? 900 : 320;
+      const H = large ? 320 : 148;
+      const pad = large
+        ? { l: 58, r: 165, t: 22, b: 30 }
+        : { l: 42, r: 16, t: 10, b: 18 };
+
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${target.name} 1개월 및 3개월 예측 차트` });
+
+      const hist = target.history || [];
+      const f20 = target.f20;
+      const f60 = target.f60;
+      if (!hist.length || !f20 || !f60) return svg;
+
+      // Y domain covers recent actuals + 1M/3M upper & lower error bounds
+      const yVals = hist.map((d) => Number(d[1]));
+      [
+        f20.pred_level_low, f20.pred_level, f20.pred_level_high,
+        f60.pred_level_low, f60.pred_level, f60.pred_level_high
+      ].forEach((v) => { if (v != null && Number.isFinite(Number(v))) yVals.push(Number(v)); });
+
+      let yMin = Math.min(...yVals);
+      let yMax = Math.max(...yVals);
+      const span = Math.max(1e-6, yMax - yMin);
+      yMin -= span * 0.08;
+      yMax += span * 0.10;
+
+      // X domain: historical bars [0 .. N-1] + 60 future bars -> N - 1 + 60
+      const nHist = hist.length;
+      const totalSteps = (nHist - 1) + 60;
+      const plotW = W - pad.l - pad.r;
+      const plotH = H - pad.t - pad.b;
+
+      const xOf = (step) => pad.l + (step / totalSteps) * plotW;
+      const yOf = (val) => pad.t + ((yMax - val) / (yMax - yMin)) * plotH;
+
+      const xToday = xOf(nHist - 1);
+      const x1m = xOf((nHist - 1) + 20);
+      const x3m = xOf((nHist - 1) + 60);
+
+      // Grid lines (4 levels on large, 2 on mini)
+      const gridTicks = large ? 4 : 2;
+      for (let i = 0; i <= gridTicks; i++) {
+        const frac = i / gridTicks;
+        const yVal = yMin + frac * (yMax - yMin);
+        const yy = yOf(yVal);
+        svg.appendChild(svgEl('line', {
+          x1: pad.l, x2: W - pad.r, y1: yy, y2: yy,
+          stroke: '#e5e9f0', 'stroke-width': 1, 'stroke-dasharray': '2 3'
+        }));
+        if (large || i === 0 || i === gridTicks) {
+          svg.appendChild(svgEl('text', {
+            x: pad.l - 6, y: yy + 3,
+            'text-anchor': 'end', 'font-size': large ? 11 : 9, fill: '#64748b'
+          }, fmtPrice(yVal, target.ticker)));
+        }
+      }
+
+      // Forecast area shading between upper & lower error trajectories
+      const curY = Number(hist[nHist - 1][1]);
+      const bandPts = [
+        `${xToday.toFixed(1)},${yOf(curY).toFixed(1)}`,
+        `${x1m.toFixed(1)},${yOf(f20.pred_level_high).toFixed(1)}`,
+        `${x3m.toFixed(1)},${yOf(f60.pred_level_high).toFixed(1)}`,
+        `${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`,
+        `${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)}`
+      ].join(' ');
+      svg.appendChild(svgEl('polygon', {
+        points: bandPts,
+        fill: 'rgba(29, 78, 216, 0.08)'
+      }));
+
+      // Vertical reference lines (오늘, +1M, +3M)
+      svg.appendChild(svgEl('line', {
+        x1: xToday, x2: xToday, y1: pad.t, y2: H - pad.b,
+        stroke: '#94a3b8', 'stroke-width': 1, 'stroke-dasharray': '3 3'
+      }));
+      if (large) {
+        [
+          [xToday, `오늘 (${hist[nHist - 1][0].slice(5)})`],
+          [x1m, '+1개월 (20d)'],
+          [x3m, '+3개월 (60d)']
+        ].forEach(([xx, lbl]) => {
+          svg.appendChild(svgEl('text', {
+            x: xx, y: H - 8, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#475569'
+          }, lbl));
+        });
+        svg.appendChild(svgEl('text', {
+          x: pad.l + 4, y: H - 8, 'text-anchor': 'start', 'font-size': 10.5, fill: '#64748b'
+        }, hist[0][0]));
+      }
+
+      // Solid historical line
+      const histPath = hist
+        .map((d, idx) => `${idx === 0 ? 'M' : 'L'}${xOf(idx).toFixed(1)},${yOf(Number(d[1])).toFixed(1)}`)
+        .join(' ');
+      svg.appendChild(svgEl('path', {
+        d: histPath, fill: 'none', stroke: '#334155', 'stroke-width': large ? 2.1 : 1.5, 'stroke-linejoin': 'round'
+      }));
+
+      // Dashed upper & lower error lines (오늘 -> 1M -> 3M)
+      const upperPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level_high).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_high).toFixed(1)}`;
+      const lowerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level_low).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level_low).toFixed(1)}`;
+      [upperPath, lowerPath].forEach((dStr) => {
+        svg.appendChild(svgEl('path', {
+          d: dStr, fill: 'none', stroke: '#94a3b8',
+          'stroke-width': large ? 1.5 : 1.1,
+          'stroke-dasharray': large ? '5 4' : '3 3'
+        }));
+      });
+
+      // Vertical dashed error bars (whiskers) at 1M & 3M
+      [
+        [x1m, f20.pred_level_low, f20.pred_level_high, '#60a5fa'],
+        [x3m, f60.pred_level_low, f60.pred_level_high, '#a78bfa']
+      ].forEach(([xx, lo, hi, col]) => {
+        svg.appendChild(svgEl('line', {
+          x1: xx, x2: xx, y1: yOf(hi), y2: yOf(lo),
+          stroke: col, 'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '3 3'
+        }));
+        [lo, hi].forEach((boundVal) => {
+          svg.appendChild(svgEl('line', {
+            x1: xx - (large ? 5 : 3), x2: xx + (large ? 5 : 3),
+            y1: yOf(boundVal), y2: yOf(boundVal),
+            stroke: col, 'stroke-width': large ? 1.6 : 1.1
+          }));
+        });
+      });
+
+      // Center dashed trajectory (오늘 -> 1M pred -> 3M pred)
+      const centerPath = `M${xToday.toFixed(1)},${yOf(curY).toFixed(1)} L${x1m.toFixed(1)},${yOf(f20.pred_level).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level).toFixed(1)}`;
+      svg.appendChild(svgEl('path', {
+        d: centerPath, fill: 'none', stroke: '#475569',
+        'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '4 3'
+      }));
+
+      // Today anchor dot
+      svg.appendChild(svgEl('circle', {
+        cx: xToday, cy: yOf(curY), r: large ? 4 : 2.5,
+        fill: '#334155', stroke: '#ffffff', 'stroke-width': 1.2
+      }));
+
+      // 1M & 3M forecast dots
+      const c1m = f20.pred_return_pct >= 0 ? '#1d4ed8' : '#dc2626';
+      const c3m = f60.pred_return_pct >= 0 ? '#7c3aed' : '#b91c1c';
+
+      svg.appendChild(svgEl('circle', {
+        cx: x1m, cy: yOf(f20.pred_level), r: large ? 6 : 3.6,
+        fill: c1m, stroke: '#ffffff', 'stroke-width': 1.6
+      }));
+
+      svg.appendChild(svgEl('circle', {
+        cx: x3m, cy: yOf(f60.pred_level), r: large ? 6.5 : 3.8,
+        fill: c3m, stroke: '#ffffff', 'stroke-width': 1.6
+      }));
+
+      if (large) {
+        // Callout labels on right of 1M and 3M dots + upper/lower bounds at 3M
+        const y1 = yOf(f20.pred_level);
+        const y3 = yOf(f60.pred_level);
+        svg.appendChild(svgEl('text', {
+          x: x1m + 9, y: y1 + 4, 'font-size': 11, 'font-weight': 700, fill: c1m
+        }, `1M: ${fmtPrice(f20.pred_level, target.ticker)} (${fmtPct(f20.pred_return_pct, 1)})`));
+
+        svg.appendChild(svgEl('text', {
+          x: x3m + 9, y: y3 + 4, 'font-size': 11.5, 'font-weight': 700, fill: c3m
+        }, `3M: ${fmtPrice(f60.pred_level, target.ticker)} (${fmtPct(f60.pred_return_pct, 1)})`));
+
+        svg.appendChild(svgEl('text', {
+          x: x3m + 9, y: yOf(f60.pred_level_high) + 3, 'font-size': 10, fill: '#64748b'
+        }, `상한 ${fmtPrice(f60.pred_level_high, target.ticker)}`));
+
+        svg.appendChild(svgEl('text', {
+          x: x3m + 9, y: yOf(f60.pred_level_low) + 3, 'font-size': 10, fill: '#64748b'
+        }, `하한 ${fmtPrice(f60.pred_level_low, target.ticker)}`));
+      }
+
+      return svg;
+    }
+
+    async function loadData() {
+      const errEl = document.getElementById('error-banner');
+      errEl.hidden = true;
+      try {
+        const res = await fetch(`./data/ml_forecast_web.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        state.data = await res.json();
+        renderAll();
+      } catch (err) {
+        errEl.hidden = false;
+        errEl.textContent = `예측 데이터를 불러오지 못했습니다 (${err.message}).`;
+      }
+    }
+
+    function filteredTargets() {
+      const all = state.data?.targets || [];
+      if (state.group === 'ALL') return all;
+      return all.filter((t) => t.group === state.group);
+    }
+
+    function renderKPIs() {
+      const d = state.data;
+      if (!d) return;
+
+      document.getElementById('badge-version').textContent = d.model_version || '-';
+      document.getElementById('meta-line').textContent =
+        `뉴스 기준일: ${d.as_of_news_date} · 생성: ${d.generated_at} · 타깃 ${d.targets?.length || 0}개 (1개월·3개월 동시 표시)`;
+
+      const h20 = d.by_horizon?.['20d'] || {};
+      const h60 = d.by_horizon?.['60d'] || {};
+      document.getElementById('kpi-20d-hit').textContent = h20.mean_hit_b != null ? `${h20.mean_hit_b}%` : '-';
+      document.getElementById('kpi-20d-sub').textContent =
+        `기준(A) ${h20.mean_hit_a ?? '-'}% · MAE ${h20.mean_mae_b ?? '-'}%p · Brier ${h20.mean_brier_b ?? '-'}`;
+
+      document.getElementById('kpi-60d-hit').textContent = h60.mean_hit_b != null ? `${h60.mean_hit_b}%` : '-';
+      document.getElementById('kpi-60d-sub').textContent =
+        `기준(A) ${h60.mean_hit_a ?? '-'}% · MAE ${h60.mean_mae_b ?? '-'}%p · Brier ${h60.mean_brier_b ?? '-'}`;
+
+      const rb20 = d.ranking_backtest?.['20d']?.non_vix_20 || {};
+      const rb60 = d.ranking_backtest?.['60d']?.non_vix_20 || {};
+      document.getElementById('kpi-spread').textContent =
+        rb20.mean_spread_pct != null ? `1M +${rb20.mean_spread_pct}%p / 3M +${rb60.mean_spread_pct}%p` : '-';
+      document.getElementById('kpi-spread-sub').textContent =
+        `주간 승률: 1M ${rb20.spread_win_rate_pct ?? '-'}% · 3M ${rb60.spread_win_rate_pct ?? '-'}% (비-VIX 20)`;
+
+      const sb = d.scoreboard || {};
+      document.getElementById('kpi-log').textContent = `${sb.total_logged ?? 0}건 누적`;
+      const m20 = sb.by_horizon?.['20d'] || {};
+      document.getElementById('kpi-log-sub').textContent = (sb.matured_count || 0) > 0
+        ? `만기 채점 ${sb.matured_count}건 (1M ${m20.hit_rate_b ?? '-'}%) · 대기 ${sb.pending_count}`
+        : `만기 도래 0건 · 20d/60d 만기 대기 ${sb.pending_count ?? 0}건`;
+    }
+
+    function renderFeatured() {
+      const t = (state.data?.targets || []).find((x) => x.ticker === state.selectedTicker) || state.data?.targets?.[0];
+      if (!t || !t.f20 || !t.f60) return;
+      state.selectedTicker = t.ticker;
+
+      const f20 = t.f20;
+      const f60 = t.f60;
+      document.getElementById('featured-title').textContent = `${t.name} (${t.ticker}) — 최근 6개월 실측 및 1M·3M 예측`;
+      document.getElementById('featured-sub').textContent =
+        `거래 기준일 ${f20.as_of_trading_date} · 현재가 ${fmtPrice(f20.current_level, t.ticker)} · 1M/3M 점선 오차 구간 동시 표시`;
+
+      const stats = document.getElementById('featured-stats');
+      stats.replaceChildren();
+      [
+        `1M: ${fmtPrice(f20.pred_level, t.ticker)} (${fmtPct(f20.pred_return_pct, 1)} · 확률 ${f20.prob_up_pct}%)`,
+        `1M 오차: ${fmtPrice(f20.pred_level_low, t.ticker)} ~ ${fmtPrice(f20.pred_level_high, t.ticker)}`,
+        `3M: ${fmtPrice(f60.pred_level, t.ticker)} (${fmtPct(f60.pred_return_pct, 1)} · 확률 ${f60.prob_up_pct}%)`,
+        `3M 오차: ${fmtPrice(f60.pred_level_low, t.ticker)} ~ ${fmtPrice(f60.pred_level_high, t.ticker)}`
+      ].forEach((txt) => {
+        const div = document.createElement('div');
+        div.className = 'stat-chip';
+        div.textContent = txt;
+        stats.appendChild(div);
+      });
+
+      const box = document.getElementById('featured-chart-box');
+      box.replaceChildren(buildTargetChartSvg(t, { large: true }));
+
+      renderDetail(t);
+    }
+
+    function renderMiniGrid() {
+      const list = filteredTargets();
+      document.getElementById('grid-title').textContent = `타깃별 예측 차트 (${list.length}개 · 1개월/3개월 동시 표시)`;
+      const grid = document.getElementById('mini-grid');
+      grid.replaceChildren();
+
+      for (const t of list) {
+        if (!t.f20 || !t.f60) continue;
+        const card = document.createElement('article');
+        card.className = `mini-card${t.ticker === state.selectedTicker ? ' selected' : ''}`;
+        card.dataset.ticker = t.ticker;
+        card.tabIndex = 0;
+
+        const top = document.createElement('div');
+        top.className = 'mini-card-top';
+        const title = document.createElement('span');
+        title.className = 'mini-title';
+        title.textContent = t.name;
+        const cur = document.createElement('span');
+        cur.className = 'mini-price';
+        cur.textContent = fmtPrice(t.f20.current_level, t.ticker);
+        top.append(title, cur);
+
+        const svgWrap = document.createElement('div');
+        svgWrap.className = 'svg-box';
+        svgWrap.appendChild(buildTargetChartSvg(t, { large: false }));
+
+        const metrics = document.createElement('div');
+        metrics.className = 'mini-metrics';
+        [
+          { label: '1M', f: t.f20 },
+          { label: '3M', f: t.f60 }
+        ].forEach(({ label, f }) => {
+          const pill = document.createElement('div');
+          pill.className = 'mini-pill';
+          const lEl = document.createElement('span');
+          lEl.textContent = `${label} (${f.prob_up_pct}%)`;
+          const rEl = document.createElement('span');
+          rEl.className = f.pred_return_pct >= 0 ? 'pos' : 'neg';
+          rEl.textContent = fmtPct(f.pred_return_pct, 1);
+          pill.append(lEl, rEl);
+          metrics.appendChild(pill);
+        });
+
+        card.append(top, svgWrap, metrics);
+        const selectHandler = () => {
+          state.selectedTicker = t.ticker;
+          document.querySelectorAll('.mini-card').forEach((c) => c.classList.toggle('selected', c.dataset.ticker === t.ticker));
+          for (const row of tbody.rows) row.classList.toggle('selected', row.dataset.ticker === t.ticker);
+          renderFeatured();
+        };
+        card.addEventListener('click', selectHandler);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectHandler(); }
+        });
+        grid.appendChild(card);
+      }
+    }
+
+    function renderDualRanking() {
+      const fill = (id, items) => {
+        const ul = document.getElementById(id);
+        ul.replaceChildren();
+        (items || []).forEach((it, i) => {
+          const li = document.createElement('li');
+          li.className = 'rank-item';
+          const l = document.createElement('span');
+          l.textContent = `${i + 1}. ${it.name}`;
+          const r = document.createElement('span');
+          r.className = it.pred_return_pct >= 0 ? 'pos' : 'neg';
+          r.textContent = `${fmtPct(it.pred_return_pct, 1)} (${Number(it.prob_up_pct).toFixed(1)}%)`;
+          li.append(l, r);
+          ul.appendChild(li);
+        });
+      };
+
+      const d = state.data;
+      const sc = state.scope;
+      fill('rank-20-top', d.relative_ranking?.['20d']?.[sc]?.top5);
+      fill('rank-20-bot', d.relative_ranking?.['20d']?.[sc]?.bottom5);
+      fill('rank-60-top', d.relative_ranking?.['60d']?.[sc]?.top5);
+      fill('rank-60-bot', d.relative_ranking?.['60d']?.[sc]?.bottom5);
+
+      const bt20 = d.ranking_backtest?.['20d']?.[sc];
+      const bt60 = d.ranking_backtest?.['60d']?.[sc];
+      document.getElementById('rank-bt-20d').textContent = bt20 ? `Spread +${bt20.mean_spread_pct}%p · 승률 ${bt20.spread_win_rate_pct}%` : '-';
+      document.getElementById('rank-bt-60d').textContent = bt60 ? `Spread +${bt60.mean_spread_pct}%p · 승률 ${bt60.spread_win_rate_pct}%` : '-';
+    }
+
+    function renderTable() {
+      const list = filteredTargets();
+      document.getElementById('table-heading').textContent = `타깃별 1개월 · 3개월 통합 비교표 (${list.length}개)`;
+      for (const header of table.tHead.rows[0].cells) header.removeAttribute('aria-sort');
+
+      tbody.replaceChildren();
+      for (const t of list) {
+        const f20 = t.f20;
+        const f60 = t.f60;
+        if (!f20 || !f60) continue;
+
+        const tr = document.createElement('tr');
+        tr.dataset.ticker = t.ticker;
+        if (t.ticker === state.selectedTicker) tr.classList.add('selected');
+
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = t.name;
+
+        const tdGrp = document.createElement('td');
+        tdGrp.textContent = shortGroup(t.group);
+
+        const tdCur = document.createElement('td');
+        tdCur.className = 'num';
+        tdCur.dataset.value = String(f20.current_level);
+        tdCur.textContent = fmtPrice(f20.current_level, t.ticker);
+
+        const td1Ret = document.createElement('td');
+        td1Ret.className = `num ${f20.pred_return_pct >= 0 ? 'pos' : 'neg'}`;
+        td1Ret.dataset.value = String(f20.pred_return_pct);
+        td1Ret.textContent = `${fmtPrice(f20.pred_level, t.ticker)} (${fmtPct(f20.pred_return_pct, 1)})`;
+
+        const td1Prob = document.createElement('td');
+        td1Prob.className = 'num';
+        td1Prob.dataset.value = String(f20.prob_up_pct);
+        const p1 = document.createElement('span');
+        p1.className = `pill ${pillClass(f20.prob_up_pct)}`;
+        p1.textContent = `${f20.prob_up_pct}% (BT ${f20.bt_hit_b ?? '-'}%)`;
+        td1Prob.appendChild(p1);
+
+        const td3Ret = document.createElement('td');
+        td3Ret.className = `num ${f60.pred_return_pct >= 0 ? 'pos' : 'neg'}`;
+        td3Ret.dataset.value = String(f60.pred_return_pct);
+        td3Ret.textContent = `${fmtPrice(f60.pred_level, t.ticker)} (${fmtPct(f60.pred_return_pct, 1)})`;
+
+        const td3Prob = document.createElement('td');
+        td3Prob.className = 'num';
+        td3Prob.dataset.value = String(f60.prob_up_pct);
+        const p3 = document.createElement('span');
+        p3.className = `pill ${pillClass(f60.prob_up_pct)}`;
+        p3.textContent = `${f60.prob_up_pct}% (BT ${f60.bt_hit_b ?? '-'}%)`;
+        td3Prob.appendChild(p3);
+
+        const tdBand1 = document.createElement('td');
+        tdBand1.textContent = `${fmtPrice(f20.pred_level_low, t.ticker)} ~ ${fmtPrice(f20.pred_level_high, t.ticker)}`;
+
+        const tdBand3 = document.createElement('td');
+        tdBand3.textContent = `${fmtPrice(f60.pred_level_low, t.ticker)} ~ ${fmtPrice(f60.pred_level_high, t.ticker)}`;
+
+        tr.append(th, tdGrp, tdCur, td1Ret, td1Prob, td3Ret, td3Prob, tdBand1, tdBand3);
+        tr.addEventListener('click', () => {
+          state.selectedTicker = t.ticker;
+          for (const row of tbody.rows) row.classList.toggle('selected', row.dataset.ticker === t.ticker);
+          document.querySelectorAll('.mini-card').forEach((c) => c.classList.toggle('selected', c.dataset.ticker === t.ticker));
+          renderFeatured();
+        });
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderDetail(t) {
+      document.getElementById('detail-title').textContent = `${t.name} (${t.ticker}) — 1M · 3M 주요 요인 및 로그`;
+      document.getElementById('detail-meta').textContent =
+        `1M 전략: ${t.f20.strategy} (${t.f20.n_train}일) · 3M 전략: ${t.f60.strategy} (${t.f60.n_train}일)`;
+
+      const drv = document.getElementById('detail-drivers');
+      drv.replaceChildren();
+      [
+        { title: '1개월 (20d) TOP 3 요인', items: t.f20.top_drivers || [] },
+        { title: '3개월 (60d) TOP 3 요인', items: t.f60.top_drivers || [] }
+      ].forEach(({ title, items }) => {
+        const col = document.createElement('div');
+        col.className = 'driver-col';
+        const h3 = document.createElement('h3');
+        h3.textContent = title;
+        col.appendChild(h3);
+        items.forEach((d) => {
+          const row = document.createElement('div');
+          row.className = 'driver-row';
+          const l = document.createElement('span');
+          l.textContent = d.label;
+          const r = document.createElement('span');
+          r.className = d.direction === '+' ? 'pos' : 'neg';
+          r.textContent = `${d.impact >= 0 ? '+' : ''}${d.impact}`;
+          row.append(l, r);
+          col.appendChild(row);
+        });
+        drv.appendChild(col);
+      });
+
+      const hb = document.getElementById('detail-history-tbody');
+      hb.replaceChildren();
+      const merged = [
+        ...(t.log_20d || []).map((x) => ({ ...x, h: '1M' })),
+        ...(t.log_60d || []).map((x) => ({ ...x, h: '3M' }))
+      ].sort((a, b) => (b.d || '').localeCompare(a.d || '') || a.h.localeCompare(b.h)).slice(0, 12);
+
+      for (const item of merged) {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td'); c1.textContent = item.d || '-';
+        const c2 = document.createElement('td'); c2.textContent = item.h;
+        const c3 = document.createElement('td'); c3.textContent = item.v || '-';
+        const c4 = document.createElement('td');
+        c4.className = item.r >= 0 ? 'pos' : 'neg';
+        c4.textContent = fmtPct(item.r);
+        const c5 = document.createElement('td'); c5.textContent = `${Number(item.p).toFixed(1)}%`;
+        tr.append(c1, c2, c3, c4, c5);
+        hb.appendChild(tr);
+      }
+    }
+
+    function renderBatches() {
+      const batches = state.data?.batches || [];
+      document.getElementById('log-summary-meta').textContent = `총 ${batches.length}개 배치`;
+      const bt = document.getElementById('batch-summary-tbody');
+      bt.replaceChildren();
+      for (const it of batches) {
+        const tr = document.createElement('tr');
+        const c1 = document.createElement('td'); c1.textContent = it.d;
+        const c2 = document.createElement('td'); c2.textContent = it.v;
+        const c3 = document.createElement('td'); c3.textContent = `${it.n}건`;
+        const c4 = document.createElement('td'); c4.textContent = it.t;
+        tr.append(c1, c2, c3, c4);
+        bt.appendChild(tr);
+      }
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderFeatured();
+      renderMiniGrid();
+      renderDualRanking();
+      renderTable();
+      renderBatches();
+    }
+
+    // Sortable Table behavior following modern-web-guidance
+    function sortRows(rows, index, type, direction) {
+      const factor = direction === 'ascending' ? 1 : -1;
+      const keyed = rows.map((row) => {
+        const cell = row.cells[index];
+        const raw = type === 'number'
+          ? Number(cell.dataset.value ?? 0)
+          : (cell.dataset.value ?? cell.textContent.trim());
+        return { row, raw };
+      });
+      keyed.sort((a, b) => factor * (type === 'number' ? a.raw - b.raw : collator.compare(a.raw, b.raw)));
+      return keyed.map((k) => k.row);
+    }
+
+    function reorder(container, orderedRows) {
+      const hasMoveBefore = typeof container.moveBefore === 'function';
+      for (const row of orderedRows) {
+        if (hasMoveBefore) container.moveBefore(row, null);
+        else container.appendChild(row);
+      }
+    }
+
+    function reorderWithTransition(rows) {
+      if (typeof table.startViewTransition === 'function') {
+        table.startViewTransition(() => reorder(tbody, rows));
+      } else {
+        reorder(tbody, rows);
+      }
+    }
+
+    function sortBy(button) {
+      const th = button.closest('th');
+      if (!th) return;
+      const direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      for (const header of table.tHead.rows[0].cells) header.removeAttribute('aria-sort');
+      th.setAttribute('aria-sort', direction);
+
+      const rows = sortRows([...tbody.rows], th.cellIndex, th.dataset.type || 'text', direction);
+      reorderWithTransition(rows);
+      sortStatus.textContent = `${button.textContent.trim()} 기준 ${direction === 'ascending' ? '오름차순' : '내림차순'} 정렬, ${rows.length}행`;
+    }
+
+    table.addEventListener('command', (event) => {
+      if (event.command === '--sort' && event.source) sortBy(event.source);
+    });
+
+    if (!('commandForElement' in HTMLButtonElement.prototype)) {
+      for (const button of table.tHead.querySelectorAll('button[command="--sort"]')) {
+        button.addEventListener('click', () => sortBy(button));
+      }
+    }
+
+    document.querySelectorAll('[data-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.group = btn.dataset.group;
+        document.querySelectorAll('[data-group]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderMiniGrid();
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll('[data-scope]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.scope = btn.dataset.scope;
+        document.querySelectorAll('[data-scope]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderDualRanking();
+      });
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
