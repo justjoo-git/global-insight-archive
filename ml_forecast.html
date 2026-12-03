@@ -1233,7 +1233,8 @@
 
     function getTimeMachineDates(target) {
       if (!target) return [];
-      const minDt = target.history?.[0]?.[0] || '';
+      const hist = target.history || [];
+      const minDt = hist[0]?.[0] || '';
       const set = new Set();
       [target.bt_hist_5d, target.bt_hist_20d, target.bt_hist_60d].forEach((rows) => {
         for (const row of (rows || [])) {
@@ -1242,14 +1243,89 @@
           }
         }
       });
-      [target.pending_5d, target.pending_20d, target.pending_60d].forEach((rows) => {
+      [target.daily_5d, target.daily_20d, target.daily_60d].forEach((rows) => {
         for (const row of (rows || [])) {
-          if (row.length >= 1 && row[0] && (!minDt || row[0] >= minDt)) {
-            set.add(row[0]);
+          if (!row || row.length < 5) continue;
+          const dt = hist[Number(row[0])]?.[0];
+          if (dt && (!minDt || dt >= minDt)) {
+            set.add(dt);
           }
         }
       });
       return Array.from(set).sort();
+    }
+
+    function getDailyForecastMap(target, horizonTd) {
+      if (!target) return new Map();
+      if (!target._dailyMaps) target._dailyMaps = {};
+      if (target._dailyMaps[horizonTd]) return target._dailyMaps[horizonTd];
+      const rows = horizonTd === 5 ? target.daily_5d : (horizonTd === 20 ? target.daily_20d : target.daily_60d);
+      const map = new Map();
+      for (const row of (rows || [])) {
+        if (row && row.length >= 5) {
+          map.set(Number(row[0]), row);
+        }
+      }
+      target._dailyMaps[horizonTd] = map;
+      return map;
+    }
+
+    function buildDailyForecastRecord(target, horizonTd, row, diffDays = 0) {
+      const hist = target?.history || [];
+      const hIdx = Number(row[0]);
+      const histRow = hist[hIdx];
+      if (!histRow) return null;
+      const pred = Number(row[1]);
+      const low = Number(row[2]);
+      const high = Number(row[3]);
+      const probUp = row[4] !== null && row[4] !== undefined ? Number(row[4]) : null;
+      const tgtIdx = row[5] !== null && row[5] !== undefined ? Number(row[5]) : null;
+      if (tgtIdx !== null && tgtIdx >= 0 && tgtIdx < hist.length) {
+        const actual = Number(hist[tgtIdx][1]);
+        return {
+          isPending: false,
+          horizonTd,
+          targetDt: hist[tgtIdx][0],
+          evalDt: histRow[0],
+          baseClose: Number(histRow[1]),
+          pred,
+          low,
+          high,
+          probUp,
+          actual,
+          inBand: actual >= low && actual <= high,
+          evalDiffDays: diffDays
+        };
+      }
+      return {
+        isPending: true,
+        horizonTd,
+        targetDt: null,
+        evalDt: histRow[0],
+        baseClose: Number(histRow[1]),
+        pred,
+        low,
+        high,
+        probUp,
+        actual: null,
+        inBand: null,
+        evalDiffDays: diffDays
+      };
+    }
+
+    function findHorizonForecastForIdx(target, horizonTd, histIdx) {
+      if (!target || histIdx === null || histIdx === undefined || histIdx < 0) return null;
+      const hist = target.history || [];
+      if (histIdx >= hist.length) return null;
+      const dailyMap = getDailyForecastMap(target, horizonTd);
+      const exactRow = dailyMap.get(histIdx);
+      if (exactRow) {
+        const rec = buildDailyForecastRecord(target, horizonTd, exactRow, 0);
+        if (rec) return rec;
+      }
+      const evalDt = hist[histIdx]?.[0];
+      const maxDiff = horizonTd === 5 ? 4 : (horizonTd === 20 ? 5 : 6);
+      return findHorizonForecastForDate(target, horizonTd, evalDt, maxDiff);
     }
 
     function findRecordForEvalDate(btRows, evalDt, maxDaysDiff = 4) {
@@ -1288,8 +1364,18 @@
 
     function findHorizonForecastForDate(target, horizonTd, evalDt, maxDaysDiff = 5) {
       if (!target || !evalDt) return null;
+      const hist = target.history || [];
+      const exactIdx = mapDateToHistIndex(hist, evalDt);
+      if (exactIdx >= 0 && hist[exactIdx]?.[0] === evalDt) {
+        const exactRow = getDailyForecastMap(target, horizonTd).get(exactIdx);
+        if (exactRow) {
+          const rec = buildDailyForecastRecord(target, horizonTd, exactRow, 0);
+          if (rec) return rec;
+        }
+      }
+
       const btRows = horizonTd === 5 ? target.bt_hist_5d : (horizonTd === 20 ? target.bt_hist_20d : target.bt_hist_60d);
-      const pendRows = horizonTd === 5 ? target.pending_5d : (horizonTd === 20 ? target.pending_20d : target.pending_60d);
+      const dailyRows = horizonTd === 5 ? target.daily_5d : (horizonTd === 20 ? target.daily_20d : target.daily_60d);
       const fh = horizonTd === 5 ? target.f5 : (horizonTd === 20 ? target.f20 : target.f60);
       const targetDays = parseIsoDays(evalDt);
 
@@ -1299,44 +1385,35 @@
         if (matured.evalDiffDays === 0) return matured;
       }
 
-      let bestPend = null;
-      let bestPendDiff = Infinity;
-      for (const row of (pendRows || [])) {
-        if (!row || row.length < 6 || !row[0]) continue;
-        const diff = Math.abs(parseIsoDays(row[0]) - targetDays);
-        if (row[0] === evalDt) {
-          bestPend = row;
-          bestPendDiff = 0;
+      let bestDaily = null;
+      let bestDailyDiff = Infinity;
+      for (const row of (dailyRows || [])) {
+        if (!row || row.length < 5) continue;
+        const dt = hist[Number(row[0])]?.[0];
+        if (!dt) continue;
+        const diff = Math.abs(parseIsoDays(dt) - targetDays);
+        if (dt === evalDt) {
+          bestDaily = row;
+          bestDailyDiff = 0;
           break;
         }
-        if (diff <= maxDaysDiff && diff < bestPendDiff) {
-          bestPend = row;
-          bestPendDiff = diff;
+        if (diff <= maxDaysDiff && diff < bestDailyDiff) {
+          bestDaily = row;
+          bestDailyDiff = diff;
         }
       }
 
       let bestCandidate = matured;
       let bestDiff = matured ? matured.evalDiffDays : Infinity;
 
-      if (bestPend && bestPendDiff < bestDiff) {
-        bestDiff = bestPendDiff;
-        bestCandidate = {
-          isPending: true,
-          horizonTd,
-          targetDt: null,
-          evalDt: bestPend[0],
-          baseClose: Number(bestPend[1]),
-          pred: Number(bestPend[2]),
-          low: Number(bestPend[3]),
-          high: Number(bestPend[4]),
-          probUp: Number(bestPend[5]),
-          actual: null,
-          inBand: null,
-          evalDiffDays: bestPendDiff
-        };
+      if (bestDaily && bestDailyDiff <= bestDiff) {
+        const rec = buildDailyForecastRecord(target, horizonTd, bestDaily, bestDailyDiff);
+        if (rec) {
+          bestCandidate = rec;
+          bestDiff = bestDailyDiff;
+        }
       }
 
-      const hist = target.history || [];
       const lastHistDt = hist.length ? hist[hist.length - 1][0] : fh?.as_of_trading_date;
       if (fh && lastHistDt) {
         const liveDiff = Math.abs(parseIsoDays(lastHistDt) - targetDays);
@@ -1382,11 +1459,11 @@
       if (!target || !target.history || !target.history.length || !target.f20 || !target.f60) return;
       const hist = target.history;
       if (state.tmDate) {
-        const r5 = findHorizonForecastForDate(target, 5, state.tmDate, 4);
-        const r20 = findHorizonForecastForDate(target, 20, state.tmDate, 5);
-        const r60 = findHorizonForecastForDate(target, 60, state.tmDate, 6);
-        const refEvalDt = r20?.evalDt || r5?.evalDt || r60?.evalDt || state.tmDate;
         const idx = mapDateToHistIndex(hist, state.tmDate);
+        const r5 = idx >= 0 ? findHorizonForecastForIdx(target, 5, idx) : findHorizonForecastForDate(target, 5, state.tmDate, 4);
+        const r20 = idx >= 0 ? findHorizonForecastForIdx(target, 20, idx) : findHorizonForecastForDate(target, 20, state.tmDate, 5);
+        const r60 = idx >= 0 ? findHorizonForecastForIdx(target, 60, idx) : findHorizonForecastForDate(target, 60, state.tmDate, 6);
+        const refEvalDt = r20?.evalDt || r5?.evalDt || r60?.evalDt || state.tmDate;
         const closeVal = idx >= 0 ? Number(hist[idx][1]) : ((r5 || r20 || r60)?.baseClose ?? target.f20.current_level);
         showMultiHorizonTooltip(state.tmDate, closeVal, refEvalDt, r5, r20, r60, false, target);
       } else {
@@ -1830,9 +1907,10 @@
       if (!hist.length || !f20 || !f60) return svg;
 
       const tmActive = Boolean(large && tmDate);
-      const tmR5 = tmActive ? findHorizonForecastForDate(target, 5, tmDate, 4) : null;
-      const tmR20 = tmActive ? findHorizonForecastForDate(target, 20, tmDate, 5) : null;
-      const tmR60 = tmActive ? findHorizonForecastForDate(target, 60, tmDate, 6) : null;
+      const tmIdx = tmActive ? mapDateToHistIndex(hist, tmDate) : -1;
+      const tmR5 = tmActive ? (tmIdx >= 0 ? findHorizonForecastForIdx(target, 5, tmIdx) : findHorizonForecastForDate(target, 5, tmDate, 4)) : null;
+      const tmR20 = tmActive ? (tmIdx >= 0 ? findHorizonForecastForIdx(target, 20, tmIdx) : findHorizonForecastForDate(target, 20, tmDate, 5)) : null;
+      const tmR60 = tmActive ? (tmIdx >= 0 ? findHorizonForecastForIdx(target, 60, tmIdx) : findHorizonForecastForDate(target, 60, tmDate, 6)) : null;
 
       // Core Y domain from actual history + 1W/1M/3M future tolerance
       const coreVals = hist.map((d) => Number(d[1]));
@@ -2136,9 +2214,9 @@
             return;
           }
 
-          const r5 = findHorizonForecastForDate(target, 5, hoverDt, 4);
-          const r20 = findHorizonForecastForDate(target, 20, hoverDt, 5);
-          const r60 = findHorizonForecastForDate(target, 60, hoverDt, 6);
+          const r5 = findHorizonForecastForIdx(target, 5, clampedIdx);
+          const r20 = findHorizonForecastForIdx(target, 20, clampedIdx);
+          const r60 = findHorizonForecastForIdx(target, 60, clampedIdx);
           const refEvalDt = r20?.evalDt || r5?.evalDt || r60?.evalDt || hoverDt;
 
           oosGroup.setAttribute('opacity', '0.16');
@@ -2339,9 +2417,10 @@
         return;
       }
 
-      const r5 = findHorizonForecastForDate(t, 5, state.tmDate, 4);
-      const r20 = findHorizonForecastForDate(t, 20, state.tmDate, 5);
-      const r60 = findHorizonForecastForDate(t, 60, state.tmDate, 6);
+      const tmIdx = mapDateToHistIndex(t.history || [], state.tmDate);
+      const r5 = tmIdx >= 0 ? findHorizonForecastForIdx(t, 5, tmIdx) : findHorizonForecastForDate(t, 5, state.tmDate, 4);
+      const r20 = tmIdx >= 0 ? findHorizonForecastForIdx(t, 20, tmIdx) : findHorizonForecastForDate(t, 20, state.tmDate, 5);
+      const r60 = tmIdx >= 0 ? findHorizonForecastForIdx(t, 60, tmIdx) : findHorizonForecastForDate(t, 60, state.tmDate, 6);
       const refRec = r5 || r20 || r60;
       const head = document.createElement('strong');
       head.style.color = '#1d4ed8';
