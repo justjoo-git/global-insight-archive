@@ -271,36 +271,53 @@
     }
 
     .chart-tooltip {
-      position: absolute;
-      pointer-events: none;
-      z-index: 20;
-      max-width: min(410px, calc(100% - 16px));
-      background: rgba(15, 23, 42, 0.95);
+      width: 100%;
+      margin-bottom: 8px;
+      background: #0f172a;
       color: #f8fafc;
-      border-radius: 8px;
-      padding: 9px 11px;
-      font-size: 0.77rem;
-      line-height: 1.45;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      line-height: 1.4;
       font-variant-numeric: tabular-nums;
-      white-space: normal;
+    }
+
+    .chart-tooltip .tt-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      padding-bottom: 4px;
+      margin-bottom: 5px;
     }
 
     .chart-tooltip .tt-title {
       font-weight: 700;
-      margin-bottom: 4px;
       color: #ffffff;
     }
 
     .chart-tooltip .tt-sub {
       color: #cbd5e1;
       font-size: 0.72rem;
-      margin-bottom: 4px;
+    }
+
+    .chart-tooltip .tt-rows {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px 12px;
+    }
+
+    @media (max-width: 780px) {
+      .chart-tooltip .tt-rows {
+        grid-template-columns: 1fr;
+      }
     }
 
     .chart-tooltip .tt-row {
       color: #e2e8f0;
-      margin-top: 2px;
+      white-space: normal;
     }
 
     .chart-tooltip .tt-h1w { color: #67e8f9; font-weight: 700; }
@@ -1122,8 +1139,8 @@
     </div>
 
     <div class="chart-stage" id="featured-chart-stage">
+      <div class="chart-tooltip" id="chart-tooltip" role="status" aria-live="polite"></div>
       <div class="svg-box" id="featured-chart-box"></div>
-      <div class="chart-tooltip" id="chart-tooltip" role="status" hidden></div>
     </div>
     <div class="mobile-chart-hint">차트 위를 탭하거나 아래 타임머신 슬라이더를 움직이면 해당 기준일의 1W·1M·3M 예측 vs 실제 흐름이 표시됩니다.</div>
 
@@ -1278,35 +1295,21 @@
       }));
     }
 
-    function hideChartTooltip() {
-      const tt = document.getElementById('chart-tooltip');
-      if (tt) tt.hidden = true;
-    }
-
-    function positionTooltipNearCursor(tt, stage, evt, fallbackXRatio, fallbackYRatio) {
-      const sRect = stage.getBoundingClientRect();
-      const tRect = tt.getBoundingClientRect();
-      let ax;
-      let ay;
-      if (evt && typeof evt.clientX === 'number' && evt.clientX > 0) {
-        ax = evt.clientX - sRect.left;
-        ay = evt.clientY - sRect.top;
+    function resetChartReadoutBar(target) {
+      if (!target || !target.history || !target.history.length || !target.f20 || !target.f60) return;
+      const hist = target.history;
+      if (state.tmDate) {
+        const r5 = findRecordForEvalDate(target.bt_hist_5d, state.tmDate, 4);
+        const r20 = findRecordForEvalDate(target.bt_hist_20d, state.tmDate, 4);
+        const r60 = findRecordForEvalDate(target.bt_hist_60d, state.tmDate, 5);
+        const refEvalDt = r20?.evalDt || r5?.evalDt || r60?.evalDt || state.tmDate;
+        const idx = mapDateToHistIndex(hist, state.tmDate);
+        const closeVal = idx >= 0 ? Number(hist[idx][1]) : ((r5 || r20 || r60)?.baseClose ?? target.f20.current_level);
+        showMultiHorizonTooltip(state.tmDate, closeVal, refEvalDt, r5, r20, r60, false, target);
       } else {
-        ax = Math.max(0, Math.min(1, fallbackXRatio ?? 0.5)) * sRect.width;
-        ay = Math.max(0, Math.min(1, fallbackYRatio ?? 0.3)) * sRect.height;
+        const lastRow = hist[hist.length - 1];
+        showMultiHorizonTooltip(lastRow[0], Number(lastRow[1]), lastRow[0], null, null, null, true, target);
       }
-
-      let left = ax + 16;
-      if (left + tRect.width > sRect.width - 8) {
-        left = ax - tRect.width - 16;
-      }
-      left = Math.max(8, Math.min(sRect.width - tRect.width - 8, left));
-
-      let top = ay - tRect.height / 2;
-      top = Math.max(8, Math.min(sRect.height - tRect.height - 8, top));
-
-      tt.style.left = `${Math.round(left)}px`;
-      tt.style.top = `${Math.round(top)}px`;
     }
 
     function buildPastHorizonRow(label, clsName, rec, ticker) {
@@ -1317,7 +1320,7 @@
       tag.textContent = label;
       row.appendChild(tag);
       if (!rec) {
-        row.append(' · 평가 기록 없음 (초기 학습 또는 만기 전)');
+        row.append(' · 기록 없음 (초기/만기전)');
         return row;
       }
       const predRet = rec.baseClose ? (rec.pred / rec.baseClose - 1) * 100 : 0;
@@ -1341,47 +1344,53 @@
         row.append(' · -');
         return row;
       }
-      row.append(` 미래 예상 ${fmtPrice(fh.pred_level, ticker)} (${fmtPct(fh.pred_return_pct, 1)}) [공차 ${fmtPrice(fh.pred_level_low, ticker)}~${fmtPrice(fh.pred_level_high, ticker)}] · 상승 ${fh.prob_up_pct}%`);
+      row.append(` 예상 ${fmtPrice(fh.pred_level, ticker)} (${fmtPct(fh.pred_return_pct, 1)}) [${fmtPrice(fh.pred_level_low, ticker)}~${fmtPrice(fh.pred_level_high, ticker)}] · 상승 ${fh.prob_up_pct}%`);
       return row;
     }
 
-    function showMultiHorizonTooltip(evt, xRatio, yRatio, hoverDt, hoverClose, refEvalDt, r5, r20, r60, isToday, target) {
+    function showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, isToday, target) {
       const tt = document.getElementById('chart-tooltip');
-      const stage = document.getElementById('featured-chart-stage');
-      if (!tt || !stage) return;
+      if (!tt) return;
 
       const ticker = target.ticker;
+      const head = document.createElement('div');
+      head.className = 'tt-head';
+
       const title = document.createElement('div');
       title.className = 'tt-title';
       title.textContent = isToday
         ? `오늘 ${hoverDt} · 종가 ${fmtPrice(hoverClose, ticker)}`
         : `${hoverDt} · 종가 ${fmtPrice(hoverClose, ticker)}`;
+      head.appendChild(title);
 
-      const children = [title];
-      if (!isToday && refEvalDt && refEvalDt !== hoverDt) {
-        const sub = document.createElement('div');
-        sub.className = 'tt-sub';
-        sub.textContent = `가장 가까운 평가 기준일: ${refEvalDt} (출발가 ${fmtPrice((r5 || r20 || r60)?.baseClose ?? hoverClose, ticker)})`;
-        children.push(sub);
-      }
-
+      const sub = document.createElement('div');
+      sub.className = 'tt-sub';
       if (isToday) {
-        children.push(
+        sub.textContent = '차트 위 날짜에 마우스를 올리면 해당 시점 예측 vs 실제 흐름이 표시됩니다';
+      } else if (refEvalDt && refEvalDt !== hoverDt) {
+        sub.textContent = `근접 평가 기준일: ${refEvalDt} (출발가 ${fmtPrice((r5 || r20 || r60)?.baseClose ?? hoverClose, ticker)}) · 클릭 시 고정`;
+      } else {
+        sub.textContent = `출발가 ${fmtPrice((r5 || r20 || r60)?.baseClose ?? hoverClose, ticker)} · 클릭 시 기준일 고정`;
+      }
+      head.appendChild(sub);
+
+      const rowsWrap = document.createElement('div');
+      rowsWrap.className = 'tt-rows';
+      if (isToday) {
+        rowsWrap.append(
           buildFutureHorizonRow('1W(5d)', 'tt-h1w', target.f5, ticker),
           buildFutureHorizonRow('1M(20d)', 'tt-h1m', target.f20, ticker),
           buildFutureHorizonRow('3M(60d)', 'tt-h3m', target.f60, ticker)
         );
       } else {
-        children.push(
+        rowsWrap.append(
           buildPastHorizonRow('1W(5d)', 'tt-h1w', r5, ticker),
           buildPastHorizonRow('1M(20d)', 'tt-h1m', r20, ticker),
           buildPastHorizonRow('3M(60d)', 'tt-h3m', r60, ticker)
         );
       }
 
-      tt.replaceChildren(...children);
-      tt.hidden = false;
-      positionTooltipNearCursor(tt, stage, evt, xRatio, yRatio);
+      tt.replaceChildren(head, rowsWrap);
     }
 
     function drawHistoricalOosLayer(plotGroup, hist, btRows, xOf, yOf, {
@@ -1923,7 +1932,7 @@
         svg.appendChild(scrubber);
 
         let lastHoverIdx = -1;
-        const inspectIndex = (idx, evt) => {
+        const inspectIndex = (idx) => {
           const clampedIdx = Math.max(0, Math.min(nHist - 1, idx));
           const isToday = clampedIdx === nHist - 1;
           const hoverDt = hist[clampedIdx][0];
@@ -1939,7 +1948,7 @@
             renderForecastComparisonCone(hoverClipGroup, hoverTopGroup, hist, hoverDt, null, null, null, xOf, yOf, pad, W, H, target.ticker, {
               hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: true
             });
-            showMultiHorizonTooltip(evt, xOf(clampedIdx) / W, yOf(hoverClose) / H, hoverDt, hoverClose, hoverDt, null, null, null, true, target);
+            showMultiHorizonTooltip(hoverDt, hoverClose, hoverDt, null, null, null, true, target);
             return;
           }
 
@@ -1958,7 +1967,7 @@
           renderForecastComparisonCone(hoverClipGroup, hoverTopGroup, hist, refEvalDt, r5, r20, r60, xOf, yOf, pad, W, H, target.ticker, {
             hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: false, badgePrefix: '날짜'
           });
-          showMultiHorizonTooltip(evt, xOf(clampedIdx) / W, yOf(hoverClose) / H, hoverDt, hoverClose, refEvalDt, r5, r20, r60, false, target);
+          showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, false, target);
         };
 
         const clearHover = () => {
@@ -1969,7 +1978,7 @@
           futureGroup.setAttribute('opacity', String(baseFutureOpacity));
           tmClipGroup.setAttribute('opacity', '1');
           tmTopGroup.setAttribute('opacity', '1');
-          hideChartTooltip();
+          resetChartReadoutBar(target);
         };
 
         const idxFromPointer = (evt) => {
@@ -1984,13 +1993,7 @@
           const idx = idxFromPointer(evt);
           if (idx !== lastHoverIdx) {
             lastHoverIdx = idx;
-            inspectIndex(idx, evt);
-          } else {
-            const tt = document.getElementById('chart-tooltip');
-            const stage = document.getElementById('featured-chart-stage');
-            if (tt && !tt.hidden && stage) {
-              positionTooltipNearCursor(tt, stage, evt, xOf(idx) / W, 0.35);
-            }
+            inspectIndex(idx);
           }
         });
         scrubber.addEventListener('pointerleave', clearHover);
@@ -2033,7 +2036,7 @@
           else if (evt.key === 'End') kbIdx = nHist - 1;
           else if (evt.key === 'ArrowLeft') kbIdx = Math.max(0, kbIdx - 1);
           else if (evt.key === 'ArrowRight') kbIdx = Math.min(nHist - 1, kbIdx + 1);
-          inspectIndex(kbIdx, null);
+          inspectIndex(kbIdx);
         });
       }
 
@@ -2189,7 +2192,7 @@
       state.selectedTicker = t.ticker;
 
       syncTimeMachineUi(t);
-      hideChartTooltip();
+      resetChartReadoutBar(t);
 
       const f5 = t.f5;
       const f20 = t.f20;
@@ -2567,7 +2570,7 @@
 
     if (chartModal) {
       chartModal.addEventListener('close', () => {
-        hideChartTooltip();
+        resetChartReadoutBar(getSelectedTarget());
         chartModal.returnValue = '';
       });
 
