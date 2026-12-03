@@ -1242,6 +1242,13 @@
           }
         }
       });
+      [target.pending_5d, target.pending_20d, target.pending_60d].forEach((rows) => {
+        for (const row of (rows || [])) {
+          if (row.length >= 1 && row[0] && (!minDt || row[0] >= minDt)) {
+            set.add(row[0]);
+          }
+        }
+      });
       return Array.from(set).sort();
     }
 
@@ -1265,6 +1272,7 @@
       }
       if (!best) return null;
       return {
+        isPending: false,
         targetDt: best[0],
         pred: Number(best[1]),
         low: Number(best[2]),
@@ -1273,8 +1281,83 @@
         evalDt: best[5],
         baseClose: Number(best[6]),
         actual: Number(best[7]),
+        probUp: null,
         evalDiffDays: bestDiff
       };
+    }
+
+    function findHorizonForecastForDate(target, horizonTd, evalDt, maxDaysDiff = 5) {
+      if (!target || !evalDt) return null;
+      const btRows = horizonTd === 5 ? target.bt_hist_5d : (horizonTd === 20 ? target.bt_hist_20d : target.bt_hist_60d);
+      const pendRows = horizonTd === 5 ? target.pending_5d : (horizonTd === 20 ? target.pending_20d : target.pending_60d);
+      const fh = horizonTd === 5 ? target.f5 : (horizonTd === 20 ? target.f20 : target.f60);
+      const targetDays = parseIsoDays(evalDt);
+
+      const matured = findRecordForEvalDate(btRows, evalDt, maxDaysDiff);
+      if (matured) {
+        matured.horizonTd = horizonTd;
+        if (matured.evalDiffDays === 0) return matured;
+      }
+
+      let bestPend = null;
+      let bestPendDiff = Infinity;
+      for (const row of (pendRows || [])) {
+        if (!row || row.length < 6 || !row[0]) continue;
+        const diff = Math.abs(parseIsoDays(row[0]) - targetDays);
+        if (row[0] === evalDt) {
+          bestPend = row;
+          bestPendDiff = 0;
+          break;
+        }
+        if (diff <= maxDaysDiff && diff < bestPendDiff) {
+          bestPend = row;
+          bestPendDiff = diff;
+        }
+      }
+
+      let bestCandidate = matured;
+      let bestDiff = matured ? matured.evalDiffDays : Infinity;
+
+      if (bestPend && bestPendDiff < bestDiff) {
+        bestDiff = bestPendDiff;
+        bestCandidate = {
+          isPending: true,
+          horizonTd,
+          targetDt: null,
+          evalDt: bestPend[0],
+          baseClose: Number(bestPend[1]),
+          pred: Number(bestPend[2]),
+          low: Number(bestPend[3]),
+          high: Number(bestPend[4]),
+          probUp: Number(bestPend[5]),
+          actual: null,
+          inBand: null,
+          evalDiffDays: bestPendDiff
+        };
+      }
+
+      const hist = target.history || [];
+      const lastHistDt = hist.length ? hist[hist.length - 1][0] : fh?.as_of_trading_date;
+      if (fh && lastHistDt) {
+        const liveDiff = Math.abs(parseIsoDays(lastHistDt) - targetDays);
+        if (liveDiff <= Math.min(4, maxDaysDiff) && liveDiff < bestDiff) {
+          bestCandidate = {
+            isPending: true,
+            horizonTd,
+            targetDt: null,
+            evalDt: lastHistDt,
+            baseClose: hist.length ? Number(hist[hist.length - 1][1]) : Number(fh.current_level),
+            pred: Number(fh.pred_level),
+            low: Number(fh.pred_level_low),
+            high: Number(fh.pred_level_high),
+            probUp: Number(fh.prob_up_pct),
+            actual: null,
+            inBand: null,
+            evalDiffDays: liveDiff
+          };
+        }
+      }
+      return bestCandidate;
     }
 
     function drawCrossMark(parent, cx, cy, r, color, strokeWidth, opacity = 1, halo = false) {
@@ -1299,9 +1382,9 @@
       if (!target || !target.history || !target.history.length || !target.f20 || !target.f60) return;
       const hist = target.history;
       if (state.tmDate) {
-        const r5 = findRecordForEvalDate(target.bt_hist_5d, state.tmDate, 4);
-        const r20 = findRecordForEvalDate(target.bt_hist_20d, state.tmDate, 4);
-        const r60 = findRecordForEvalDate(target.bt_hist_60d, state.tmDate, 5);
+        const r5 = findHorizonForecastForDate(target, 5, state.tmDate, 4);
+        const r20 = findHorizonForecastForDate(target, 20, state.tmDate, 5);
+        const r60 = findHorizonForecastForDate(target, 60, state.tmDate, 6);
         const refEvalDt = r20?.evalDt || r5?.evalDt || r60?.evalDt || state.tmDate;
         const idx = mapDateToHistIndex(hist, state.tmDate);
         const closeVal = idx >= 0 ? Number(hist[idx][1]) : ((r5 || r20 || r60)?.baseClose ?? target.f20.current_level);
@@ -1320,10 +1403,14 @@
       tag.textContent = label;
       row.appendChild(tag);
       if (!rec) {
-        row.append(' · 기록 없음 (초기/만기전)');
+        row.append(' · 평가 기록 없음 (초기 학습 구간)');
         return row;
       }
       const predRet = rec.baseClose ? (rec.pred / rec.baseClose - 1) * 100 : 0;
+      if (rec.isPending) {
+        row.append(` 진행중 · 예상 ${fmtPrice(rec.pred, ticker)}(${fmtPct(predRet, 1)}) [${fmtPrice(rec.low, ticker)}~${fmtPrice(rec.high, ticker)}] · 상승 ${rec.probUp ?? '-'}%`);
+        return row;
+      }
       const actRet = rec.baseClose ? (rec.actual / rec.baseClose - 1) * 100 : 0;
       row.append(` (${rec.targetDt.slice(5)}) 예상 ${fmtPrice(rec.pred, ticker)}(${fmtPct(predRet, 1)}) · 실제 ${fmtPrice(rec.actual, ticker)}(${fmtPct(actRet, 1)}) · `);
       const st = document.createElement('span');
@@ -1451,36 +1538,104 @@
       }
     }
 
+    function placeCleanCalloutLabel(svgLayer, placedBoxes, {
+      xx, obsTop, obsBot, text, color, fontSize, pad, W, H, boxW = 118, boxH = 16, anchor = 'middle', leaderX = null
+    }) {
+      const minY = pad.t + 26;
+      const maxY = H - pad.b - 6;
+      const clampedX = anchor === 'start'
+        ? Math.max(pad.l + 4, Math.min(W - pad.r - 4, xx))
+        : Math.max(pad.l + boxW / 2 + 4, Math.min(W - pad.r - boxW / 2 - 4, xx));
+
+      const x1 = anchor === 'start' ? clampedX : clampedX - boxW / 2;
+      const x2 = anchor === 'start' ? clampedX + boxW : clampedX + boxW / 2;
+
+      const overlaps = (candY) => {
+        if (candY < minY || candY > maxY) return true;
+        // Keep vertical text baseline clearly outside obstacle envelope [obsTop, obsBot]
+        if (candY > obsTop - 11 && candY - 12 < obsBot + 11) return true;
+        const cy1 = candY - boxH + 2;
+        const cy2 = candY + 3;
+        return placedBoxes.some((b) => x1 < b.x2 && x2 > b.x1 && cy1 < b.y2 && cy2 > b.y1);
+      };
+
+      const candidates = [
+        obsTop - 15,
+        obsBot + 20,
+        obsTop - 32,
+        obsBot + 37,
+        obsTop - 49,
+        obsBot + 54,
+        minY + 4,
+        maxY - 2
+      ];
+
+      let chosenY = candidates.find((c) => !overlaps(c));
+      if (chosenY == null) {
+        // Pick least-crowded valid slot if bounds are very tight
+        chosenY = Math.max(minY, Math.min(maxY, (obsTop > (minY + maxY) / 2) ? obsTop - 15 : obsBot + 20));
+      }
+
+      placedBoxes.push({ x1, x2, y1: chosenY - boxH + 2, y2: chosenY + 3 });
+
+      const lx = leaderX != null ? leaderX : xx;
+      const fromY = chosenY < obsTop ? obsTop : obsBot;
+      const toY = chosenY < obsTop ? chosenY + 3 : chosenY - 10;
+      if (Math.abs(toY - fromY) > 10) {
+        svgLayer.appendChild(svgEl('line', {
+          x1: lx, x2: clampedX, y1: fromY, y2: toY,
+          stroke: color, 'stroke-width': 1.0, 'stroke-dasharray': '2 2', opacity: 0.48
+        }));
+      }
+
+      svgLayer.appendChild(svgEl('text', {
+        x: clampedX, y: chosenY,
+        'text-anchor': anchor, 'font-size': fontSize, 'font-weight': 700, fill: color,
+        style: 'paint-order:stroke;stroke:rgba(255,255,255,0.96);stroke-width:4.5px;stroke-linejoin:round;'
+      }, text));
+    }
+
     function renderForecastComparisonCone(clipTarget, topTarget, hist, refEvalDt, r5, r20, r60, xOf, yOf, pad, W, H, ticker, {
-      hoverIdx = null, hoverDt = null, hoverClose = null, isToday = false, badgePrefix = '기준'
+      hoverIdx = null, hoverDt = null, hoverClose = null, isToday = false, badgePrefix = '기준', totalSteps = null
     } = {}) {
       const evalIdx = refEvalDt ? mapDateToHistIndex(hist, refEvalDt) : -1;
       const lineIdx = hoverIdx != null ? hoverIdx : evalIdx;
       if (lineIdx < 0) return;
 
+      const stepsMax = totalSteps != null ? totalSteps : (hist.length - 1 + 60);
       const xCross = xOf(lineIdx);
       const yCross = hoverClose != null ? yOf(hoverClose) : yOf(Number(hist[lineIdx][1]));
       const activeDt = hoverDt || refEvalDt || hist[lineIdx][0];
 
-      // Draw forecast cone & highlighted actual realized flow when past records exist
+      // Draw forecast cone & highlighted actual realized flow (matured + unmatured recent pending)
       if (!isToday && evalIdx >= 0) {
         const xEval = xOf(evalIdx);
         const baseClose = r5?.baseClose ?? r20?.baseClose ?? r60?.baseClose ?? Number(hist[evalIdx][1]);
         const yBase = yOf(baseClose);
 
-        const t5Idx = r5 ? mapDateToHistIndex(hist, r5.targetDt) : -1;
-        const t20Idx = r20 ? mapDateToHistIndex(hist, r20.targetDt) : -1;
-        const t60Idx = r60 ? mapDateToHistIndex(hist, r60.targetDt) : -1;
-        const has5 = Boolean(r5 && t5Idx >= 0);
-        const has20 = Boolean(r20 && t20Idx >= 0);
-        const has60 = Boolean(r60 && t60Idx >= 0);
+        const resolveTargetStep = (rec) => {
+          if (!rec) return -1;
+          if (!rec.isPending && rec.targetDt) {
+            return mapDateToHistIndex(hist, rec.targetDt);
+          }
+          const rEvalIdx = rec.evalDt ? mapDateToHistIndex(hist, rec.evalDt) : evalIdx;
+          const baseStep = rEvalIdx >= 0 ? rEvalIdx : evalIdx;
+          return Math.min(stepsMax, baseStep + Number(rec.horizonTd || 20));
+        };
+
+        const t5Step = resolveTargetStep(r5);
+        const t20Step = resolveTargetStep(r20);
+        const t60Step = resolveTargetStep(r60);
+        const has5 = Boolean(r5 && t5Step >= 0);
+        const has20 = Boolean(r20 && t20Step >= 0);
+        const has60 = Boolean(r60 && t60Step >= 0);
 
         if (has5 || has20 || has60) {
-          const x5 = has5 ? xOf(t5Idx) : null;
-          const x20 = has20 ? xOf(t20Idx) : null;
-          const x60 = has60 ? xOf(t60Idx) : null;
+          const x5 = has5 ? xOf(t5Step) : null;
+          const x20 = has20 ? xOf(t20Step) : null;
+          const x60 = has60 ? xOf(t60Step) : null;
 
-          // Shaded tolerance fan from eval date through 1W -> 1M -> 3M
+          // Shaded tolerance fan from eval date through 1W -> 1M -> 3M (clipped to plotW)
           const upperPts = [`${xEval.toFixed(1)},${yBase.toFixed(1)}`];
           const lowerPts = [];
           let upD = `M${xEval.toFixed(1)},${yBase.toFixed(1)}`;
@@ -1521,11 +1676,11 @@
             }));
           });
 
-          // Highlighted actual realized price segment over [evalIdx .. maxTargetIdx]
-          const maxTargetIdx = Math.max(evalIdx, t5Idx, t20Idx, t60Idx);
-          if (maxTargetIdx > evalIdx) {
+          // Highlight actual realized price segment up to today (or max matured target)
+          const maxRealizedIdx = Math.min(hist.length - 1, Math.max(evalIdx, t5Step, t20Step, t60Step));
+          if (maxRealizedIdx > evalIdx) {
             let actSeg = '';
-            for (let ii = evalIdx; ii <= maxTargetIdx && ii < hist.length; ii++) {
+            for (let ii = evalIdx; ii <= maxRealizedIdx; ii++) {
               actSeg += `${ii === evalIdx ? 'M' : 'L'}${xOf(ii).toFixed(1)},${yOf(Number(hist[ii][1])).toFixed(1)} `;
             }
             clipTarget.appendChild(svgEl('path', {
@@ -1571,39 +1726,59 @@
             }));
           }
 
-          const clampY = (yy) => Math.max(pad.t + 26, Math.min(H - pad.b - 8, yy));
-          const clampLabelX = (xx) => Math.max(pad.l + 58, Math.min(W - pad.r - 58, xx));
-
-          // Error stems, actual rings, crisp X prediction marks, and callouts
+          const placedBoxes = [{ x1: xCross - 46, x2: xCross + 46, y1: pad.t, y2: pad.t + 22 }];
           const items = [
-            [has5, x5, r5, '1W', '#0e7490', 10],
-            [has20, x20, r20, '1M', '#1e3a8a', 10.5],
-            [has60, x60, r60, '3M', '#5b21b6', 10.5]
+            [has60, t60Step, x60, r60, '3M', '#7c3aed', '#5b21b6', 10.2],
+            [has20, t20Step, x20, r20, '1M', '#1d4ed8', '#1e3a8a', 10.2],
+            [has5, t5Step, x5, r5, '1W', '#0891b2', '#0e7490', 9.8]
           ];
-          items.forEach(([enabled, xx, rec, tag, lblCol, fs]) => {
+          items.forEach(([enabled, step, xx, rec, tag, posCol, lblCol, fs]) => {
             if (!enabled) return;
             const yyPred = yOf(rec.pred);
-            const yyAct = yOf(rec.actual);
-            const markCol = rec.inBand ? '#059669' : '#ea580c';
+            const yyHigh = yOf(rec.high);
+            const yyLow = yOf(rec.low);
+            let obsTop = Math.min(yyPred, yyHigh, yyLow);
+            let obsBot = Math.max(yyPred, yyHigh, yyLow);
 
-            topTarget.appendChild(svgEl('line', {
-              x1: xx, x2: xx, y1: yyPred, y2: yyAct,
-              stroke: markCol, 'stroke-width': 1.2, 'stroke-dasharray': '2 2', opacity: 0.85
-            }));
-            topTarget.appendChild(svgEl('circle', {
-              cx: xx, cy: yyAct, r: 3.8,
-              fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 1.8
-            }));
-            drawCrossMark(topTarget, xx, yyPred, 3.2, markCol, 1.9, 1, true);
+            // Include actual curve heights near this X position so labels stay clear of the price line
+            if (step < hist.length) {
+              for (let k = Math.max(0, step - 4); k <= Math.min(hist.length - 1, step + 4); k++) {
+                const yh = yOf(Number(hist[k][1]));
+                if (yh < obsTop) obsTop = yh;
+                if (yh > obsBot) obsBot = yh;
+              }
+            }
 
-            let yOff = -11;
-            if (tag === '1W' && has20 && Math.abs(yyPred - yOf(r20.pred)) < 22) yOff = 18;
-            if (yyPred + yOff < pad.t + 24) yOff = 17;
-            topTarget.appendChild(svgEl('text', {
-              x: clampLabelX(xx), y: clampY(yyPred + yOff),
-              'text-anchor': 'middle', 'font-size': fs, 'font-weight': 700, fill: lblCol,
-              style: 'paint-order:stroke;stroke:rgba(255,255,255,0.94);stroke-width:4px;stroke-linejoin:round;'
-            }, `${tag} ${fmtPrice(rec.pred, ticker)} (${rec.inBand ? '적중' : '이탈'})`));
+            let labelText;
+            if (rec.isPending) {
+              const predRet = rec.baseClose ? (rec.pred / rec.baseClose - 1) * 100 : 0;
+              const futCol = predRet >= 0 ? posCol : '#dc2626';
+              topTarget.appendChild(svgEl('circle', {
+                cx: xx, cy: yyPred, r: tag === '1W' ? 4.8 : (tag === '1M' ? 5.2 : 5.6),
+                fill: futCol, stroke: '#ffffff', 'stroke-width': 1.5
+              }));
+              labelText = `${tag} ${fmtPrice(rec.pred, ticker)} (${fmtPct(predRet, 1)})`;
+            } else {
+              const yyAct = yOf(rec.actual);
+              if (yyAct < obsTop) obsTop = yyAct;
+              if (yyAct > obsBot) obsBot = yyAct;
+              const markCol = rec.inBand ? '#059669' : '#ea580c';
+              topTarget.appendChild(svgEl('line', {
+                x1: xx, x2: xx, y1: yyPred, y2: yyAct,
+                stroke: markCol, 'stroke-width': 1.2, 'stroke-dasharray': '2 2', opacity: 0.85
+              }));
+              topTarget.appendChild(svgEl('circle', {
+                cx: xx, cy: yyAct, r: 3.8,
+                fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 1.8
+              }));
+              drawCrossMark(topTarget, xx, yyPred, 3.2, markCol, 1.9, 1, true);
+              labelText = `${tag} ${fmtPrice(rec.pred, ticker)} (${rec.inBand ? '적중' : '이탈'})`;
+            }
+
+            placeCleanCalloutLabel(topTarget, placedBoxes, {
+              xx, obsTop, obsBot, text: labelText, color: lblCol, fontSize: fs, pad, W, H,
+              boxW: labelText.length * 6.2 + 12, leaderX: xx
+            });
           });
         }
       }
@@ -1632,18 +1807,18 @@
       }));
     }
 
-    function drawTimeMachineOverlay(svg, plotGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, ticker) {
+    function drawTimeMachineOverlay(svg, plotGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, ticker, totalSteps) {
       const refEvalDt = tmDate || tmR5?.evalDt || tmR20?.evalDt || tmR60?.evalDt;
       renderForecastComparisonCone(plotGroup, svg, hist, refEvalDt, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, ticker, {
-        badgePrefix: '기준'
+        badgePrefix: '기준', totalSteps
       });
     }
 
     function buildTargetChartSvg(target, { large = false, histOverlay = '20', tmDate = null } = {}) {
       const W = large ? 900 : 320;
-      const H = large ? 320 : 148;
+      const H = large ? 344 : 148;
       const pad = large
-        ? { l: 58, r: 165, t: 22, b: 30 }
+        ? { l: 58, r: 165, t: 28, b: 30 }
         : { l: 42, r: 16, t: 10, b: 18 };
 
       const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${target.name} 과거 검증 및 1주·1개월·3개월 예측 차트` });
@@ -1655,9 +1830,9 @@
       if (!hist.length || !f20 || !f60) return svg;
 
       const tmActive = Boolean(large && tmDate);
-      const tmR5 = tmActive ? findRecordForEvalDate(target.bt_hist_5d, tmDate, 4) : null;
-      const tmR20 = tmActive ? findRecordForEvalDate(target.bt_hist_20d, tmDate, 4) : null;
-      const tmR60 = tmActive ? findRecordForEvalDate(target.bt_hist_60d, tmDate, 5) : null;
+      const tmR5 = tmActive ? findHorizonForecastForDate(target, 5, tmDate, 4) : null;
+      const tmR20 = tmActive ? findHorizonForecastForDate(target, 20, tmDate, 5) : null;
+      const tmR60 = tmActive ? findHorizonForecastForDate(target, 60, tmDate, 6) : null;
 
       // Core Y domain from actual history + 1W/1M/3M future tolerance
       const coreVals = hist.map((d) => Number(d[1]));
@@ -1882,31 +2057,40 @@
       }));
 
       if (large) {
-        const clampLabelY = (yy) => Math.max(pad.t + 10, Math.min(H - pad.b - 6, yy));
         const labelOpacity = tmActive ? 0.45 : 1;
+        const futLabelGroup = svgEl('g', { opacity: labelOpacity });
+        svg.appendChild(futLabelGroup);
+        const futPlaced = [];
         if (f5) {
-          const y5Raw = yOf(f5.pred_level);
-          const y5Lbl = (y5Raw < pad.t + 28) ? y5Raw + 17 : y5Raw - 11;
-          svg.appendChild(svgEl('text', {
-            x: x1w, y: clampLabelY(y5Lbl), 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 700, fill: c1w, opacity: labelOpacity,
-            style: 'paint-order:stroke;stroke:rgba(255,255,255,0.92);stroke-width:3.5px;stroke-linejoin:round;'
-          }, `1W ${fmtPrice(f5.pred_level, target.ticker)} (${fmtPct(f5.pred_return_pct, 1)})`));
+          let obsTop5 = Math.min(yOf(f5.pred_level), yOf(f5.pred_level_high), yOf(curY));
+          let obsBot5 = Math.max(yOf(f5.pred_level), yOf(f5.pred_level_low), yOf(curY));
+          for (let k = Math.max(0, nHist - 4); k < nHist; k++) {
+            const yh = yOf(Number(hist[k][1]));
+            if (yh < obsTop5) obsTop5 = yh;
+            if (yh > obsBot5) obsBot5 = yh;
+          }
+          const txt5 = `1W ${fmtPrice(f5.pred_level, target.ticker)} (${fmtPct(f5.pred_return_pct, 1)})`;
+          placeCleanCalloutLabel(futLabelGroup, futPlaced, {
+            xx: x1w, obsTop: obsTop5, obsBot: obsBot5, text: txt5, color: c1w, fontSize: 10.0, pad, W, H,
+            boxW: txt5.length * 6.2 + 12, leaderX: x1w
+          });
         }
 
+        const clampFutureY = (yy) => Math.max(pad.t + 12, Math.min(H - pad.b - 6, yy));
         svg.appendChild(svgEl('text', {
-          x: x1m + 9, y: clampLabelY(yOf(f20.pred_level) + 4), 'font-size': 11, 'font-weight': 700, fill: c1m, opacity: labelOpacity
+          x: x1m + 9, y: clampFutureY(yOf(f20.pred_level) + 4), 'font-size': 11, 'font-weight': 700, fill: c1m, opacity: labelOpacity
         }, `1M: ${fmtPrice(f20.pred_level, target.ticker)} (${fmtPct(f20.pred_return_pct, 1)})`));
 
         svg.appendChild(svgEl('text', {
-          x: x3m + 9, y: clampLabelY(yOf(f60.pred_level) + 4), 'font-size': 11.5, 'font-weight': 700, fill: c3m, opacity: labelOpacity
+          x: x3m + 9, y: clampFutureY(yOf(f60.pred_level) + 4), 'font-size': 11.5, 'font-weight': 700, fill: c3m, opacity: labelOpacity
         }, `3M: ${fmtPrice(f60.pred_level, target.ticker)} (${fmtPct(f60.pred_return_pct, 1)})`));
 
         svg.appendChild(svgEl('text', {
-          x: x3m + 9, y: clampLabelY(yOf(f60.pred_level_high) + 3), 'font-size': 10, fill: '#64748b', opacity: labelOpacity
+          x: x3m + 9, y: clampFutureY(yOf(f60.pred_level_high) + 3), 'font-size': 10, fill: '#64748b', opacity: labelOpacity
         }, `상한 ${fmtPrice(f60.pred_level_high, target.ticker)}`));
 
         svg.appendChild(svgEl('text', {
-          x: x3m + 9, y: clampLabelY(yOf(f60.pred_level_low) + 3), 'font-size': 10, fill: '#64748b', opacity: labelOpacity
+          x: x3m + 9, y: clampFutureY(yOf(f60.pred_level_low) + 3), 'font-size': 10, fill: '#64748b', opacity: labelOpacity
         }, `하한 ${fmtPrice(f60.pred_level_low, target.ticker)}`));
 
         // Pinned Time-Machine layers (dimmed while live-hovering another date)
@@ -1915,7 +2099,7 @@
         plotGroup.appendChild(tmClipGroup);
         svg.appendChild(tmTopGroup);
         if (tmActive) {
-          drawTimeMachineOverlay(tmTopGroup, tmClipGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, target.ticker);
+          drawTimeMachineOverlay(tmTopGroup, tmClipGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, target.ticker, totalSteps);
         }
 
         // Dynamic Hover Crosshair & Multi-Horizon Comparison Cone
@@ -1946,15 +2130,15 @@
             hoverClipGroup.replaceChildren();
             hoverTopGroup.replaceChildren();
             renderForecastComparisonCone(hoverClipGroup, hoverTopGroup, hist, hoverDt, null, null, null, xOf, yOf, pad, W, H, target.ticker, {
-              hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: true
+              hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: true, totalSteps
             });
             showMultiHorizonTooltip(hoverDt, hoverClose, hoverDt, null, null, null, true, target);
             return;
           }
 
-          const r5 = findRecordForEvalDate(target.bt_hist_5d, hoverDt, 4);
-          const r20 = findRecordForEvalDate(target.bt_hist_20d, hoverDt, 4);
-          const r60 = findRecordForEvalDate(target.bt_hist_60d, hoverDt, 5);
+          const r5 = findHorizonForecastForDate(target, 5, hoverDt, 4);
+          const r20 = findHorizonForecastForDate(target, 20, hoverDt, 5);
+          const r60 = findHorizonForecastForDate(target, 60, hoverDt, 6);
           const refEvalDt = r20?.evalDt || r5?.evalDt || r60?.evalDt || hoverDt;
 
           oosGroup.setAttribute('opacity', '0.16');
@@ -1965,7 +2149,7 @@
           hoverClipGroup.replaceChildren();
           hoverTopGroup.replaceChildren();
           renderForecastComparisonCone(hoverClipGroup, hoverTopGroup, hist, refEvalDt, r5, r20, r60, xOf, yOf, pad, W, H, target.ticker, {
-            hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: false, badgePrefix: '날짜'
+            hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: false, badgePrefix: '날짜', totalSteps
           });
           showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, false, target);
         };
@@ -2155,35 +2339,31 @@
         return;
       }
 
-      const r5 = findRecordForEvalDate(t.bt_hist_5d, state.tmDate, 2);
-      const r20 = findRecordForEvalDate(t.bt_hist_20d, state.tmDate, 4);
-      const r60 = findRecordForEvalDate(t.bt_hist_60d, state.tmDate, 7);
+      const r5 = findHorizonForecastForDate(t, 5, state.tmDate, 4);
+      const r20 = findHorizonForecastForDate(t, 20, state.tmDate, 5);
+      const r60 = findHorizonForecastForDate(t, 60, state.tmDate, 6);
       const refRec = r5 || r20 || r60;
       const head = document.createElement('strong');
       head.style.color = '#1d4ed8';
       head.textContent = `타임머신 기준일: ${state.tmDate} (출발가 ${refRec ? fmtPrice(refRec.baseClose, t.ticker) : '-'})`;
       readout.appendChild(head);
 
-      if (r5) {
-        const s5 = document.createElement('span');
-        s5.textContent = `1W(${r5.targetDt}) 예상 ${fmtPrice(r5.pred, t.ticker)} [${fmtPrice(r5.low, t.ticker)}~${fmtPrice(r5.high, t.ticker)}] · 실제 ${fmtPrice(r5.actual, t.ticker)} (${r5.inBand ? '공차 내 적중' : '공차 이탈'})`;
-        readout.appendChild(s5);
-      }
-      if (r20) {
-        const s20 = document.createElement('span');
-        s20.textContent = `1M(${r20.targetDt}) 예상 ${fmtPrice(r20.pred, t.ticker)} [${fmtPrice(r20.low, t.ticker)}~${fmtPrice(r20.high, t.ticker)}] · 실제 ${fmtPrice(r20.actual, t.ticker)} (${r20.inBand ? '공차 내 적중' : '공차 이탈'})`;
-        readout.appendChild(s20);
-      }
-      if (r60) {
-        const s60 = document.createElement('span');
-        const diffNote = r60.evalDt !== state.tmDate ? ` [근접 ${r60.evalDt} 출발]` : '';
-        s60.textContent = `3M(${r60.targetDt}${diffNote}) 예상 ${fmtPrice(r60.pred, t.ticker)} [${fmtPrice(r60.low, t.ticker)}~${fmtPrice(r60.high, t.ticker)}] · 실제 ${fmtPrice(r60.actual, t.ticker)} (${r60.inBand ? '공차 내 적중' : '공차 이탈'})`;
-        readout.appendChild(s60);
-      } else {
-        const s60 = document.createElement('span');
-        s60.textContent = '3M: 만기 도래 전 구간';
-        readout.appendChild(s60);
-      }
+      [
+        ['1W', r5],
+        ['1M', r20],
+        ['3M', r60]
+      ].forEach(([lbl, rec]) => {
+        if (!rec) return;
+        const span = document.createElement('span');
+        const diffNote = rec.evalDt && rec.evalDt !== state.tmDate ? ` [근접 ${rec.evalDt}]` : '';
+        if (rec.isPending) {
+          const predRet = rec.baseClose ? (rec.pred / rec.baseClose - 1) * 100 : 0;
+          span.textContent = `${lbl}(진행중${diffNote}) 예상 ${fmtPrice(rec.pred, t.ticker)} (${fmtPct(predRet, 1)}) [${fmtPrice(rec.low, t.ticker)}~${fmtPrice(rec.high, t.ticker)}] · 상승 ${rec.probUp ?? '-'}%`;
+        } else {
+          span.textContent = `${lbl}(${rec.targetDt}${diffNote}) 예상 ${fmtPrice(rec.pred, t.ticker)} [${fmtPrice(rec.low, t.ticker)}~${fmtPrice(rec.high, t.ticker)}] · 실제 ${fmtPrice(rec.actual, t.ticker)} (${rec.inBand ? '공차 내 적중' : '공차 이탈'})`;
+        }
+        readout.appendChild(span);
+      });
     }
 
     function renderFeatured() {
