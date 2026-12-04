@@ -1128,6 +1128,7 @@
         <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
         <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점</span>
         <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점</span>
+        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
       </div>
       <div class="control-group" role="group" aria-label="과거 예측 오버레이 선택">
         <button type="button" class="btn" data-hist-overlay="5">과거 1주(5d)+공차</button>
@@ -1135,6 +1136,7 @@
         <button type="button" class="btn" data-hist-overlay="60">과거 3M+공차</button>
         <button type="button" class="btn" data-hist-overlay="all">과거 모두(1W·1M·3M)</button>
         <button type="button" class="btn" data-hist-overlay="none">과거 예측 숨김</button>
+        <button type="button" class="btn active" id="toggle-ref-line" aria-pressed="true" title="최근 20거래일 3개월(60d) 예측 목표가의 중간값 수평 기준선 표시">3M 추세 기준선</button>
       </div>
     </div>
 
@@ -1165,6 +1167,7 @@
       group: 'ALL',
       scope: 'equity_16',
       histOverlay: '20',
+      showRefLine: true,
       selectedTicker: '^KS11',
       tmDate: null,
       data: null
@@ -1326,6 +1329,29 @@
       const evalDt = hist[histIdx]?.[0];
       const maxDiff = horizonTd === 5 ? 4 : (horizonTd === 20 ? 5 : 6);
       return findHorizonForecastForDate(target, horizonTd, evalDt, maxDiff);
+    }
+
+    function compute3mTrendRefLevel(target, anchorIdx, windowSize = 20) {
+      if (!target || anchorIdx === null || anchorIdx === undefined || anchorIdx < 0) return null;
+      const nHist = (target.history || []).length;
+      const raw = [];
+      for (const row of (target.daily_60d || [])) {
+        if (!row || row.length < 2) continue;
+        const idx = Number(row[0]);
+        const pred = Number(row[1]);
+        if (idx <= anchorIdx && Number.isFinite(pred)) {
+          raw.push(pred);
+        }
+      }
+      const includeLiveF60 = anchorIdx >= nHist - 1 && target.f60 && Number.isFinite(Number(target.f60.pred_level));
+      const vals = includeLiveF60
+        ? raw.slice(-(windowSize - 1)).concat(Number(target.f60.pred_level))
+        : raw.slice(-windowSize);
+      if (!vals.length) return null;
+      const sorted = vals.slice().sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      const level = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      return { level, count: sorted.length };
     }
 
     function findRecordForEvalDate(btRows, evalDt, maxDaysDiff = 4) {
@@ -1891,7 +1917,7 @@
       });
     }
 
-    function buildTargetChartSvg(target, { large = false, histOverlay = '20', tmDate = null } = {}) {
+    function buildTargetChartSvg(target, { large = false, histOverlay = '20', tmDate = null, showRefLine = state.showRefLine } = {}) {
       const W = large ? 900 : 320;
       const H = large ? 344 : 148;
       const pad = large
@@ -2134,6 +2160,19 @@
         opacity: tmActive ? 0.35 : 1
       }));
 
+      if (!large && showRefLine) {
+        const miniRef = compute3mTrendRefLevel(target, nHist - 1);
+        if (miniRef) {
+          const yMiniRef = yOf(miniRef.level);
+          if (yMiniRef >= pad.t - 1 && yMiniRef <= pad.t + plotH + 1) {
+            plotGroup.appendChild(svgEl('line', {
+              x1: pad.l, x2: pad.l + plotW, y1: yMiniRef.toFixed(1), y2: yMiniRef.toFixed(1),
+              stroke: '#d97706', 'stroke-width': 1.1, 'stroke-dasharray': '4 3', opacity: 0.78
+            }));
+          }
+        }
+      }
+
       if (large) {
         const labelOpacity = tmActive ? 0.45 : 1;
         const futLabelGroup = svgEl('g', { opacity: labelOpacity });
@@ -2180,6 +2219,51 @@
           drawTimeMachineOverlay(tmTopGroup, tmClipGroup, hist, tmDate, tmR5, tmR20, tmR60, xOf, yOf, pad, W, H, target.ticker, totalSteps);
         }
 
+        // Dynamic Horizontal 3M Trend Reference Line + Hover Crosshair Intersection
+        const refLineClipGroup = svgEl('g', { class: 'ref-line-clip-layer', 'pointer-events': 'none' });
+        const refLineTopGroup = svgEl('g', { class: 'ref-line-top-layer', 'pointer-events': 'none' });
+        plotGroup.appendChild(refLineClipGroup);
+        svg.appendChild(refLineTopGroup);
+
+        const updateRefLine = (anchorIdx, isHover = false) => {
+          refLineClipGroup.replaceChildren();
+          refLineTopGroup.replaceChildren();
+          if (!showRefLine) return;
+          const ref = compute3mTrendRefLevel(target, anchorIdx);
+          if (!ref) return;
+          const yRef = yOf(ref.level);
+          if (yRef < pad.t - 2 || yRef > pad.t + plotH + 2) return;
+
+          refLineClipGroup.appendChild(svgEl('line', {
+            x1: pad.l, x2: pad.l + plotW, y1: yRef.toFixed(1), y2: yRef.toFixed(1),
+            stroke: '#d97706', 'stroke-width': isHover ? 1.7 : 1.4,
+            'stroke-dasharray': '6 4', opacity: isHover ? 0.95 : 0.82
+          }));
+
+          if (isHover) {
+            refLineTopGroup.appendChild(svgEl('circle', {
+              cx: xOf(anchorIdx).toFixed(1), cy: yRef.toFixed(1), r: 3.2,
+              fill: '#d97706', stroke: '#ffffff', 'stroke-width': 1.3
+            }));
+          }
+
+          const anchorClose = Number(hist[anchorIdx]?.[1]);
+          const gapPct = ref.level && Number.isFinite(anchorClose) ? ((anchorClose - ref.level) / ref.level) * 100 : null;
+          const pillTxt = `3M 기준 ${fmtPrice(ref.level, target.ticker)}${gapPct != null ? ` (${gapPct >= 0 ? '+' : ''}${gapPct.toFixed(1)}%)` : ''}`;
+          const pillW = Math.round(pillTxt.length * 6.0 + 14);
+          const pillY = Math.max(pad.t + 10, Math.min(pad.t + plotH - 10, yRef));
+          refLineTopGroup.appendChild(svgEl('rect', {
+            x: pad.l + 6, y: (pillY - 9).toFixed(1), width: pillW, height: 17, rx: 4,
+            fill: 'rgba(255, 251, 235, 0.92)', stroke: '#f59e0b', 'stroke-width': 1
+          }));
+          refLineTopGroup.appendChild(svgEl('text', {
+            x: pad.l + 13, y: (pillY + 3.5).toFixed(1), 'font-size': 10.5, 'font-weight': 700, fill: '#b45309'
+          }, pillTxt));
+        };
+
+        const defaultRefIdx = tmActive && tmIdx >= 0 ? tmIdx : nHist - 1;
+        updateRefLine(defaultRefIdx, false);
+
         // Dynamic Hover Crosshair & Multi-Horizon Comparison Cone
         const hoverClipGroup = svgEl('g', { class: 'hover-clip-layer', 'pointer-events': 'none' });
         const hoverTopGroup = svgEl('g', { class: 'hover-top-layer', 'pointer-events': 'none' });
@@ -2210,6 +2294,7 @@
             renderForecastComparisonCone(hoverClipGroup, hoverTopGroup, hist, hoverDt, null, null, null, xOf, yOf, pad, W, H, target.ticker, {
               hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: true, totalSteps
             });
+            updateRefLine(clampedIdx, true);
             showMultiHorizonTooltip(hoverDt, hoverClose, hoverDt, null, null, null, true, target);
             return;
           }
@@ -2229,6 +2314,7 @@
           renderForecastComparisonCone(hoverClipGroup, hoverTopGroup, hist, refEvalDt, r5, r20, r60, xOf, yOf, pad, W, H, target.ticker, {
             hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: false, badgePrefix: '날짜', totalSteps
           });
+          updateRefLine(clampedIdx, true);
           showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, false, target);
         };
 
@@ -2240,6 +2326,7 @@
           futureGroup.setAttribute('opacity', String(baseFutureOpacity));
           tmClipGroup.setAttribute('opacity', '1');
           tmTopGroup.setAttribute('opacity', '1');
+          updateRefLine(defaultRefIdx, false);
           resetChartReadoutBar(target);
         };
 
@@ -2482,7 +2569,7 @@
       });
 
       const box = document.getElementById('featured-chart-box');
-      box.replaceChildren(buildTargetChartSvg(t, { large: true, histOverlay: state.histOverlay, tmDate: state.tmDate }));
+      box.replaceChildren(buildTargetChartSvg(t, { large: true, histOverlay: state.histOverlay, tmDate: state.tmDate, showRefLine: state.showRefLine }));
 
       renderDetail(t);
     }
@@ -2512,7 +2599,7 @@
 
         const svgWrap = document.createElement('div');
         svgWrap.className = 'svg-box';
-        svgWrap.appendChild(buildTargetChartSvg(t, { large: false, histOverlay: state.histOverlay }));
+        svgWrap.appendChild(buildTargetChartSvg(t, { large: false, histOverlay: state.histOverlay, showRefLine: state.showRefLine }));
 
         const metrics = document.createElement('div');
         metrics.className = 'mini-metrics';
@@ -2855,6 +2942,17 @@
         renderMiniGrid();
       });
     });
+
+    const refLineToggleBtn = document.getElementById('toggle-ref-line');
+    if (refLineToggleBtn) {
+      refLineToggleBtn.addEventListener('click', () => {
+        state.showRefLine = !state.showRefLine;
+        refLineToggleBtn.classList.toggle('active', state.showRefLine);
+        refLineToggleBtn.setAttribute('aria-pressed', state.showRefLine ? 'true' : 'false');
+        renderFeatured();
+        renderMiniGrid();
+      });
+    }
 
     const tmSlider = document.getElementById('timemachine-slider');
     const tmPrev = document.getElementById('tm-prev');
