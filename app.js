@@ -67,10 +67,7 @@
   const elTodayDateBtn = document.getElementById("todayDateBtn");
   const elEditionYoutubeArea = document.getElementById("editionYoutubeArea");
   const elMainContent = document.getElementById("mainContent");
-  const PRERENDERED_LATEST_SCRIPT_HTML = (() => {
-    const sec = elMainContent ? elMainContent.querySelector(".script-section") : null;
-    return sec ? sec.outerHTML : "";
-  })();
+  const ANALYSIS = window.GLOBAL_INSIGHT_ANALYSIS || {};
 
   const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
   const CAT_LABELS = {
@@ -501,6 +498,9 @@
 
     const linkTargetAttr = isMobileDevice() ? "" : ' target="_blank" rel="noopener noreferrer"';
 
+    const dayAnalysis = ANALYSIS[dateStr] || null;
+    const countryAnalyses = (dayAnalysis && dayAnalysis.c) || {};
+
     const blocksHtml = dayRecords
       .map((rec) => {
         const renderCol = (title, items, queries) => {
@@ -523,6 +523,15 @@
           `;
         };
 
+        const aParas = countryAnalyses[rec.c];
+        const analysisHtml =
+          Array.isArray(aParas) && aParas.length > 0
+            ? `<div class="country-analysis-box" aria-label="국가별 심층 분석">
+                <div class="country-analysis-head"><span class="country-analysis-badge">분석</span></div>
+                <div class="country-analysis-body">${aParas.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>
+              </div>`
+            : "";
+
         return `
           <article class="country-article-block">
             ${renderCountryBriefBox(rec.c, true)}
@@ -531,34 +540,40 @@
               ${renderCol("경제 · 기술 (ECONOMY & TECH)", rec.e, rec.eq)}
               ${renderCol("문화 · 사회 (CULTURE & SOCIETY)", rec.s, rec.sq)}
             </div>
+            ${analysisHtml}
           </article>
         `;
       })
       .join("");
 
-    const summaryBannerHtml =
-      b && b.summary
-        ? `<section class="daily-summary-banner" aria-label="오늘의 브리핑 요약">
-            <div class="daily-summary-head">
-              <span class="daily-summary-tag">📺 오늘의 브리핑 요약</span>
-              <span class="daily-summary-title">${escapeHtml(b.title || "")}</span>
+    const summaryText =
+      dayAnalysis && dayAnalysis.s
+        ? dayAnalysis.s
+        : b && b.summary
+          ? b.summary
+          : "";
+    const summaryTitle = (b && b.title) || formatKoreanDate(dateStr);
+    const summaryBannerHtml = summaryText
+      ? `<section class="daily-summary-banner" aria-label="오늘의 글로벌 종합 요약">
+          <div class="daily-summary-head">
+            <span class="daily-summary-tag">📌 오늘의 글로벌 종합 요약</span>
+            <span class="daily-summary-title">${escapeHtml(summaryTitle)}</span>
+          </div>
+          <p class="daily-summary-text">${escapeHtml(summaryText)}</p>
+        </section>`
+      : "";
+
+    const dailyArchiveBarHtml =
+      dateStr >= "2026-08-30"
+        ? `<nav class="daily-nav-bar" aria-label="해당 일자 전체 지면 바로가기">
+            <div class="daily-nav-group">
+              <a href="./daily/${encodeURIComponent(dateStr)}/" class="action-btn action-btn-primary">📰 ${escapeHtml(dateStr)} 전체 지면 및 대담 전문 보기 →</a>
+              <a href="./daily/" class="date-step-btn">일일 아카이브 목록</a>
             </div>
-            <p class="daily-summary-text">${escapeHtml(b.summary)}</p>
-          </section>`
+          </nav>`
         : "";
 
-    const commentaryHtml =
-      isLatest && PRERENDERED_LATEST_SCRIPT_HTML
-        ? PRERENDERED_LATEST_SCRIPT_HTML
-        : dateStr >= "2026-08-30"
-          ? `<section class="script-section" aria-label="해당 일자 심층 대담 안내">
-              <h2 class="script-section-title">🎙️ ${escapeHtml(dateStr)} 심층 대담 전문 (김아나 · 박작가)</h2>
-              <p class="script-section-intro">해당 일자의 주요국별 기회·리스크 심층 대담 전문과 전체 지면은 영구 아카이브 페이지에서 바로 열람하실 수 있습니다.</p>
-              <a href="./daily/${encodeURIComponent(dateStr)}/" class="action-btn action-btn-primary">📰 ${escapeHtml(dateStr)} 심층 대담 전문 보기 →</a>
-            </section>`
-          : "";
-
-    elMainContent.innerHTML = summaryBannerHtml + blocksHtml + commentaryHtml;
+    elMainContent.innerHTML = summaryBannerHtml + blocksHtml + dailyArchiveBarHtml;
   }
 
   function renderSearchResultsList() {
