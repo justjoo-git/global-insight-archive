@@ -16,7 +16,7 @@
     <loc>https://justplaylearn.com/countries/</loc>
     <lastmod>2026-12-07</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://justplaylearn.com/sim.html</loc>
@@ -29,6 +29,12 @@
     <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://justplaylearn.com/terms.html</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://justplaylearn.com/privacy.html</loc>
@@ -634,66 +640,6 @@
     <loc>https://justplaylearn.com/daily/2026-08-30/</loc>
     <lastmod>2026-08-30</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/korea/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/usa/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/china/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/japan/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/russia/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/uk/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/france/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/germany/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/israel/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://justplaylearn.com/countries/iran/</loc>
-    <lastmod>2026-12-07</lastmod>
-    <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
 </urlset>

@@ -26,14 +26,16 @@ body {
   background: var(--bg-deep);
   color: var(--text-main);
   font-family: var(--font-sans);
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .sim-shell {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  min-height: 600px;
 }
 
 /* Header */
@@ -1540,5 +1542,104 @@ body {
   .dossier-card .dossier-info {
     border-bottom: none;
     padding-bottom: 0;
+  }
+}
+
+/* Editorial documentation band below interactive viewport */
+.geosim-guide {
+  background: var(--bg-panel);
+  border-top: 2px solid var(--border-strong);
+  padding: 28px 20px 36px;
+  color: var(--text-main);
+}
+
+.geosim-guide-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.geosim-guide-head {
+  margin-bottom: 18px;
+}
+
+.geosim-guide-head h2 {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.geosim-guide-head p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.geosim-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.geosim-guide-card {
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+
+.geosim-guide-card h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text-main);
+}
+
+.geosim-guide-card p,
+.geosim-guide-card li {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.geosim-guide-card ul {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.geosim-guide-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 18px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.geosim-guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.geosim-guide-links a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.geosim-guide-links a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .geosim-guide-grid {
+    grid-template-columns: 1fr;
   }
 }
