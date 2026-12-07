@@ -546,12 +546,15 @@
       })
       .join("");
 
-    const summaryText =
+    const rawSummaryText =
       dayAnalysis && dayAnalysis.s
         ? dayAnalysis.s
         : b && b.summary
           ? b.summary
           : "";
+    const summaryText = rawSummaryText
+      .replace(/((?:오늘|본|이번)\s*)방송/g, "$1지면")
+      .replace(/(^|\s)방송(에서는|에서|을|은|이|의)/g, "$1지면$2");
     const summaryTitle = (b && b.title) || formatKoreanDate(dateStr);
     const summaryBannerHtml = summaryText
       ? `<section class="daily-summary-banner" aria-label="오늘의 글로벌 종합 요약">
