@@ -67,6 +67,10 @@
   const elTodayDateBtn = document.getElementById("todayDateBtn");
   const elEditionYoutubeArea = document.getElementById("editionYoutubeArea");
   const elMainContent = document.getElementById("mainContent");
+  const PRERENDERED_LATEST_SCRIPT_HTML = (() => {
+    const sec = elMainContent ? elMainContent.querySelector(".script-section") : null;
+    return sec ? sec.outerHTML : "";
+  })();
 
   const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
   const CAT_LABELS = {
@@ -543,7 +547,18 @@
           </section>`
         : "";
 
-    elMainContent.innerHTML = summaryBannerHtml + blocksHtml;
+    const commentaryHtml =
+      isLatest && PRERENDERED_LATEST_SCRIPT_HTML
+        ? PRERENDERED_LATEST_SCRIPT_HTML
+        : dateStr >= "2026-08-30"
+          ? `<section class="script-section" aria-label="해당 일자 심층 대담 안내">
+              <h2 class="script-section-title">🎙️ ${escapeHtml(dateStr)} 심층 대담 전문 (김아나 · 박작가)</h2>
+              <p class="script-section-intro">해당 일자의 주요국별 기회·리스크 심층 대담 전문과 전체 지면은 영구 아카이브 페이지에서 바로 열람하실 수 있습니다.</p>
+              <a href="./daily/${encodeURIComponent(dateStr)}/" class="action-btn action-btn-primary">📰 ${escapeHtml(dateStr)} 심층 대담 전문 보기 →</a>
+            </section>`
+          : "";
+
+    elMainContent.innerHTML = summaryBannerHtml + blocksHtml + commentaryHtml;
   }
 
   function renderSearchResultsList() {
