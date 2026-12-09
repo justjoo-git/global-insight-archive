@@ -475,6 +475,46 @@
       gap: 3px;
     }
 
+    .mini-wf {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.67rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-wf-cell {
+      padding: 3px 5px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.025);
+      border: 1px solid #e5e9f0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      line-height: 1.25;
+    }
+
+    .mini-wf-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    .mini-wf-top .wf-good { color: #059669; }
+    .mini-wf-top .wf-bad { color: #dc2626; }
+
+    .mini-wf-sub {
+      font-size: 0.61rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     /* Simultaneous 1M & 3M Ranking Grid */
     .ranking-dual-grid {
       display: grid;
@@ -2551,15 +2591,23 @@
       const stats = document.getElementById('featured-stats');
       stats.replaceChildren();
       const chipTexts = [];
+      const fmtWfChip = (label, bt) => {
+        if (!bt || bt.hit_b == null) return `${label} WF: -`;
+        const dSign = bt.hit_diff > 0 ? '+' : '';
+        return `${label} WF: ${bt.hit_b}% (A대비 ${dSign}${bt.hit_diff}%p · MAE ${bt.mae_b}% · Brier ${bt.brier_b} · ${bt.n_eval}주)`;
+      };
       if (f5) {
         chipTexts.push(`1W 미래: ${fmtPrice(f5.pred_level, t.ticker)} (${fmtPct(f5.pred_return_pct, 1)} · ${f5.prob_up_pct}%)`);
         chipTexts.push(`1W 과거 공차내: ${t.in_band_5d_pct != null ? t.in_band_5d_pct + '%' : '-'} (${(t.bt_hist_5d || []).length}회)`);
+        chipTexts.push(fmtWfChip('1W', t.bt5));
       }
       chipTexts.push(
         `1M 미래: ${fmtPrice(f20.pred_level, t.ticker)} (${fmtPct(f20.pred_return_pct, 1)} · ${f20.prob_up_pct}%)`,
         `1M 과거 공차내: ${t.in_band_20d_pct != null ? t.in_band_20d_pct + '%' : '-'} (${(t.bt_hist_20d || []).length}회)`,
+        fmtWfChip('1M', t.bt20),
         `3M 미래: ${fmtPrice(f60.pred_level, t.ticker)} (${fmtPct(f60.pred_return_pct, 1)} · ${f60.prob_up_pct}%)`,
-        `3M 과거 공차내: ${t.in_band_60d_pct != null ? t.in_band_60d_pct + '%' : '-'} (${(t.bt_hist_60d || []).length}회)`
+        `3M 과거 공차내: ${t.in_band_60d_pct != null ? t.in_band_60d_pct + '%' : '-'} (${(t.bt_hist_60d || []).length}회)`,
+        fmtWfChip('3M', t.bt60)
       );
       chipTexts.forEach((txt) => {
         const div = document.createElement('div');
@@ -2618,7 +2666,40 @@
           metrics.appendChild(pill);
         });
 
-        card.append(top, svgWrap, metrics);
+        const wfBar = document.createElement('div');
+        wfBar.className = 'mini-wf';
+        const wfItems = [
+          { label: '1W', bt: t.bt5 },
+          { label: '1M', bt: t.bt20 },
+          { label: '3M', bt: t.bt60 },
+        ];
+        wfItems.forEach(({ label, bt }) => {
+          const cell = document.createElement('div');
+          cell.className = 'mini-wf-cell';
+          const topRow = document.createElement('div');
+          topRow.className = 'mini-wf-top';
+          const kEl = document.createElement('span');
+          kEl.textContent = `${label} WF`;
+          const vEl = document.createElement('span');
+          const subRow = document.createElement('div');
+          subRow.className = 'mini-wf-sub';
+          if (bt && bt.hit_b != null) {
+            vEl.textContent = `${bt.hit_b}%`;
+            if (bt.hit_b >= 55) vEl.className = 'wf-good';
+            else if (bt.hit_b < 48) vEl.className = 'wf-bad';
+            const dSign = bt.hit_diff > 0 ? '+' : '';
+            subRow.textContent = `${dSign}${bt.hit_diff}p · MAE ${bt.mae_b}%`;
+            cell.title = `${label} Walk-Forward (${bt.n_eval}주): 적중률 ${bt.hit_b}% (시장만 ${bt.hit_a}%, 뉴스효과 ${dSign}${bt.hit_diff}%p) · MAE ${bt.mae_b}% · Brier ${bt.brier_b}`;
+          } else {
+            vEl.textContent = '-';
+            subRow.textContent = '평가 없음';
+          }
+          topRow.append(kEl, vEl);
+          cell.append(topRow, subRow);
+          wfBar.appendChild(cell);
+        });
+
+        card.append(top, svgWrap, metrics, wfBar);
         const selectHandler = () => openChartModal(t.ticker);
         card.addEventListener('click', selectHandler);
         card.addEventListener('keydown', (e) => {
