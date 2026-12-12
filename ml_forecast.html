@@ -1451,19 +1451,7 @@
       <button type="button" class="btn" id="modal-close-btn" autofocus aria-label="확대 창 닫기">닫기 ✕</button>
     </div>
 
-    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
-      <div class="chart-legend" style="margin-bottom:0;">
-        <span class="legend-item"><span class="legend-line"></span>실제 지수</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#2563eb;border-top-width:2.5px;"></span>과거 1W 예측·공차(진함)</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차(중간)</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#7c3aed;opacity:0.6;"></span>과거 3M 예측·공차(연함)</span>
-        <span class="legend-item"><span class="legend-x" style="color:#059669;" aria-hidden="true">✕</span>공차 내 적중</span>
-        <span class="legend-item"><span class="legend-x" style="color:#ea580c;" aria-hidden="true">✕</span>공차 이탈</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점</span>
-        <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
-      </div>
+    <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:10px; margin-bottom:8px;">
       <div class="control-group" role="group" aria-label="과거 예측 오버레이 선택">
         <button type="button" class="btn" data-hist-overlay="5">과거 1주(5d)+공차</button>
         <button type="button" class="btn active" data-hist-overlay="20">과거 1M+공차</button>
@@ -1479,6 +1467,18 @@
       <div class="svg-box" id="featured-chart-box"></div>
     </div>
     <div class="mobile-chart-hint">차트 위를 탭하거나 아래 타임머신 슬라이더를 움직이면 해당 기준일의 1W·1M·3M 예측 vs 실제 흐름이 표시됩니다.</div>
+    <div class="chart-legend" style="margin:8px 0 10px;">
+      <span class="legend-item"><span class="legend-line"></span>실제 지수</span>
+      <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#2563eb;border-top-width:2.5px;"></span>과거 1W 예측·공차(진함)</span>
+      <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>과거 1M 예측·공차(중간)</span>
+      <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#7c3aed;opacity:0.6;"></span>과거 3M 예측·공차(연함)</span>
+      <span class="legend-item"><span class="legend-x" style="color:#059669;" aria-hidden="true">✕</span>공차 내 적중</span>
+      <span class="legend-item"><span class="legend-x" style="color:#ea580c;" aria-hidden="true">✕</span>공차 이탈</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점</span>
+      <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
+    </div>
 
     <div class="timemachine-bar" aria-label="타임머신 기준일 되감기">
       <div class="timemachine-controls">
