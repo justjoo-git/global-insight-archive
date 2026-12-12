@@ -515,6 +515,88 @@
       text-overflow: ellipsis;
     }
 
+    .mini-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin: 4px 0 6px;
+    }
+
+    .ai-score-pill, .rel-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+
+    .ai-hi { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .ai-mid { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .ai-lo { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    .rel-hi { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .rel-mid { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+    .rel-lo { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+
+    .rel-warn {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fed7aa;
+    }
+
+    .mini-news {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+      display: grid;
+      gap: 4px;
+    }
+
+    .mini-news-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.69rem;
+      line-height: 1.3;
+      min-width: 0;
+    }
+
+    .news-tag {
+      flex-shrink: 0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.62rem;
+      font-weight: 700;
+    }
+
+    .news-tag-pos { background: var(--bull-bg); color: var(--bull); }
+    .news-tag-neg { background: var(--bear-bg); color: var(--bear); }
+
+    .mini-news-dt {
+      flex-shrink: 0;
+      font-size: 0.64rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-news-txt {
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
     /* Simultaneous 1M & 3M Ranking Grid */
     .ranking-dual-grid {
       display: grid;
@@ -828,6 +910,33 @@
       gap: 8px;
     }
 
+    .detail-news-wrap {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fafbfd;
+      border: 1px solid #edf0f5;
+    }
+
+    .detail-news-wrap h3 {
+      margin: 0 0 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .detail-news-list {
+      display: grid;
+      gap: 6px;
+    }
+
+    .detail-news-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      font-size: 0.81rem;
+      line-height: 1.45;
+    }
+
     .mini-table {
       width: 100%;
       border-collapse: collapse;
@@ -1112,6 +1221,7 @@
           <span class="hint" id="detail-meta">-</span>
         </div>
         <div class="drivers-dual" id="detail-drivers"></div>
+        <div class="detail-news-wrap" id="detail-news"></div>
         <table class="mini-table">
           <thead>
             <tr>
@@ -2645,6 +2755,34 @@
         cur.textContent = fmtPrice(t.f20.current_level, t.ticker);
         top.append(title, cur);
 
+        const badges = document.createElement('div');
+        badges.className = 'mini-badges';
+        if (t.ai_score != null) {
+          const aiEl = document.createElement('span');
+          const aiCls = t.ai_score >= 7 ? 'ai-hi' : (t.ai_score <= 4 ? 'ai-lo' : 'ai-mid');
+          aiEl.className = `ai-score-pill ${aiCls}`;
+          aiEl.textContent = `AI ${t.ai_score}/10`;
+          aiEl.title = '1W·1M·3M 상승확률과 과거 적중률을 종합한 섹터 매력도 (10점 만점)';
+          badges.appendChild(aiEl);
+        }
+        if (t.reliability && t.reliability.avg_hit != null) {
+          const rel = t.reliability;
+          const relEl = document.createElement('span');
+          const tierMap = { high: ['rel-hi', '고신뢰'], mid: ['rel-mid', '보통신뢰'], low: ['rel-lo', '저신뢰'] };
+          const [rCls, rTxt] = tierMap[rel.tier] || ['rel-mid', '보통신뢰'];
+          relEl.className = `rel-pill ${rCls}`;
+          relEl.textContent = `${rTxt} ${rel.avg_hit}%`;
+          relEl.title = `전 기간 Walk-Forward 평균 적중률 ${rel.avg_hit}%`;
+          badges.appendChild(relEl);
+          if (rel.low_horizons && rel.low_horizons.length) {
+            const wEl = document.createElement('span');
+            wEl.className = 'rel-warn';
+            wEl.textContent = `${rel.low_horizons.join('·')} 참고`;
+            wEl.title = `${rel.low_horizons.join(', ')} 구간 과거 적중률이 45% 미만으로 저신뢰 참고용`;
+            badges.appendChild(wEl);
+          }
+        }
+
         const svgWrap = document.createElement('div');
         svgWrap.className = 'svg-box';
         svgWrap.appendChild(buildTargetChartSvg(t, { large: false, histOverlay: state.histOverlay, showRefLine: state.showRefLine }));
@@ -2699,7 +2837,29 @@
           wfBar.appendChild(cell);
         });
 
-        card.append(top, svgWrap, metrics, wfBar);
+        card.append(top, badges, svgWrap, metrics, wfBar);
+
+        if (Array.isArray(t.recent_news) && t.recent_news.length) {
+          const newsBox = document.createElement('div');
+          newsBox.className = 'mini-news';
+          t.recent_news.slice(0, 2).forEach((nItem) => {
+            const row = document.createElement('div');
+            row.className = 'mini-news-item';
+            row.title = `[${nItem.d} · ${nItem.c}] ${nItem.text}`;
+            const tag = document.createElement('span');
+            tag.className = `news-tag ${nItem.sign >= 0 ? 'news-tag-pos' : 'news-tag-neg'}`;
+            tag.textContent = nItem.sign >= 0 ? '호재' : '악재';
+            const dtEl = document.createElement('span');
+            dtEl.className = 'mini-news-dt';
+            dtEl.textContent = nItem.d;
+            const txtEl = document.createElement('span');
+            txtEl.className = 'mini-news-txt';
+            txtEl.textContent = nItem.text;
+            row.append(tag, dtEl, txtEl);
+            newsBox.appendChild(row);
+          });
+          card.appendChild(newsBox);
+        }
         const selectHandler = () => openChartModal(t.ticker);
         card.addEventListener('click', selectHandler);
         card.addEventListener('keydown', (e) => {
@@ -2830,6 +2990,11 @@
     function renderDetail(t) {
       document.getElementById('detail-title').textContent = `${t.name} (${t.ticker}) — 1W · 1M · 3M 주요 요인 및 로그`;
       const metaParts = [];
+      if (t.ai_score != null) metaParts.push(`AI ${t.ai_score}/10`);
+      if (t.reliability && t.reliability.avg_hit != null) {
+        const tierKo = { high: '고신뢰', mid: '보통', low: '저신뢰' }[t.reliability.tier] || '보통';
+        metaParts.push(`신뢰도 ${tierKo}(${t.reliability.avg_hit}%)`);
+      }
       if (t.f5) metaParts.push(`1W 전략: ${t.f5.strategy} (${t.f5.n_train}일)`);
       metaParts.push(`1M 전략: ${t.f20.strategy} (${t.f20.n_train}일)`, `3M 전략: ${t.f60.strategy} (${t.f60.n_train}일)`);
       document.getElementById('detail-meta').textContent = metaParts.join(' · ');
@@ -2861,6 +3026,36 @@
         });
         drv.appendChild(col);
       });
+
+      const dNews = document.getElementById('detail-news');
+      dNews.replaceChildren();
+      const nh3 = document.createElement('h3');
+      nh3.textContent = '최근 15개 섹터 ABSA 핵심 뉴스 근거';
+      dNews.appendChild(nh3);
+      if (Array.isArray(t.recent_news) && t.recent_news.length) {
+        const listEl = document.createElement('div');
+        listEl.className = 'detail-news-list';
+        t.recent_news.forEach((nItem) => {
+          const row = document.createElement('div');
+          row.className = 'detail-news-row';
+          const tag = document.createElement('span');
+          tag.className = `news-tag ${nItem.sign >= 0 ? 'news-tag-pos' : 'news-tag-neg'}`;
+          tag.textContent = nItem.sign >= 0 ? '호재' : '악재';
+          const dtEl = document.createElement('span');
+          dtEl.className = 'mini-news-dt';
+          dtEl.textContent = `${nItem.d} (${nItem.c})`;
+          const txtEl = document.createElement('span');
+          txtEl.textContent = nItem.text;
+          row.append(tag, dtEl, txtEl);
+          listEl.appendChild(row);
+        });
+        dNews.appendChild(listEl);
+      } else {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'hint';
+        emptyEl.textContent = '최근 21일 내 ABSA 활성 뉴스 없음';
+        dNews.appendChild(emptyEl);
+      }
 
       const hb = document.getElementById('detail-history-tbody');
       hb.replaceChildren();
