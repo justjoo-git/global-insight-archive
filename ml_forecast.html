@@ -1474,9 +1474,9 @@
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#7c3aed;opacity:0.6;"></span>과거 3M 예측·공차(연함)</span>
       <span class="legend-item"><span class="legend-x" style="color:#059669;" aria-hidden="true">✕</span>공차 내 적중</span>
       <span class="legend-item"><span class="legend-x" style="color:#ea580c;" aria-hidden="true">✕</span>공차 이탈</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점 <span class="legend-line" style="border-top-color:#60a5fa;border-top-width:1.5px;margin-left:3px;opacity:0.7;"></span>이전 1M 추세</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점 <span class="legend-line" style="border-top-color:#a78bfa;border-top-width:1.5px;margin-left:3px;opacity:0.75;"></span>이전 3M 추세</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점 <span class="legend-line" style="border-top-color:#22d3ee;border-top-width:1.4px;margin-left:3px;opacity:0.7;"></span>1W 예측 흐름</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점 <span class="legend-line" style="border-top-color:#60a5fa;border-top-width:1.5px;margin-left:3px;opacity:0.75;"></span>1M 예측 흐름</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점 <span class="legend-line" style="border-top-color:#a78bfa;border-top-width:1.5px;margin-left:3px;opacity:0.8;"></span>3M 예측 흐름</span>
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
     </div>
 
@@ -2314,13 +2314,15 @@
 
       // X domain: historical bars [0 .. N-1] + 60 future bars -> N - 1 + 60
       const nHist = hist.length;
-      const collectFutureTrail = (dailyRows, horizon, finalF) => {
+      const collectFullPredTrail = (dailyRows, horizon, finalF) => {
         const byStep = new Map();
         for (const row of (dailyRows || [])) {
           if (!row || row.length < 2) continue;
-          const step = Number(row[0]) + horizon;
+          const step = (row.length >= 6 && row[5] !== null && row[5] !== undefined)
+            ? Number(row[5])
+            : (Number(row[0]) + horizon);
           const pred = Number(row[1]);
-          if (step >= nHist - 1 && Number.isFinite(pred)) {
+          if (step >= 0 && Number.isFinite(pred)) {
             byStep.set(step, pred);
           }
         }
@@ -2329,10 +2331,10 @@
         }
         return Array.from(byStep.entries()).sort((a, b) => a[0] - b[0]);
       };
-      const futTrail5 = f5 ? collectFutureTrail(target.daily_5d, 5, f5) : [];
-      const futTrail20 = collectFutureTrail(target.daily_20d, 20, f20);
-      const futTrail60 = collectFutureTrail(target.daily_60d, 60, f60);
-      [...futTrail5, ...futTrail20, ...futTrail60].forEach(([, val]) => {
+      const predTrail5 = f5 ? collectFullPredTrail(target.daily_5d, 5, f5) : [];
+      const predTrail20 = collectFullPredTrail(target.daily_20d, 20, f20);
+      const predTrail60 = collectFullPredTrail(target.daily_60d, 60, f60);
+      [...predTrail5, ...predTrail20, ...predTrail60].forEach(([, val]) => {
         if (Number.isFinite(val)) yVals.push(Math.max(softLo, Math.min(softHi, val)));
       });
       yMin = Math.min(...yVals);
@@ -2445,6 +2447,53 @@
       }
 
       // Solid historical actual price line (crisp on top of historical bands)
+      const predTrendGroup = svgEl('g', { opacity: tmActive ? 0.25 : 1 });
+      plotGroup.appendChild(predTrendGroup);
+      const drawSmoothedPredLine = (pts, { color, width, radius, opacity }) => {
+        if (!pts || pts.length < 2) return;
+        const nPts = pts.length;
+        const smoothed = pts.map(([st, val], idx) => {
+          if (idx === nPts - 1) return [xOf(st), yOf(val)];
+          let wSum = 0;
+          let vSum = 0;
+          const lo = Math.max(0, idx - radius);
+          const hi = Math.min(nPts - 1, idx + radius);
+          for (let j = lo; j <= hi; j++) {
+            const w = (radius + 1) - Math.abs(j - idx);
+            vSum += pts[j][1] * w;
+            wSum += w;
+          }
+          return [xOf(st), yOf(vSum / Math.max(1e-6, wSum))];
+        });
+
+        let dStr = `M${smoothed[0][0].toFixed(1)},${smoothed[0][1].toFixed(1)}`;
+        if (smoothed.length === 2) {
+          dStr += ` L${smoothed[1][0].toFixed(1)},${smoothed[1][1].toFixed(1)}`;
+        } else {
+          for (let i = 1; i < smoothed.length - 1; i++) {
+            const xc = (smoothed[i][0] + smoothed[i + 1][0]) * 0.5;
+            const yc = (smoothed[i][1] + smoothed[i + 1][1]) * 0.5;
+            dStr += ` Q${smoothed[i][0].toFixed(1)},${smoothed[i][1].toFixed(1)} ${xc.toFixed(1)},${yc.toFixed(1)}`;
+          }
+          const last = smoothed[smoothed.length - 1];
+          dStr += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+        }
+
+        predTrendGroup.appendChild(svgEl('path', {
+          d: dStr, fill: 'none', stroke: color, 'stroke-width': width,
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity
+        }));
+      };
+      drawSmoothedPredLine(predTrail60, {
+        color: '#a78bfa', width: large ? 1.35 : 0.9, radius: 4, opacity: large ? 0.58 : 0.45
+      });
+      drawSmoothedPredLine(predTrail20, {
+        color: '#60a5fa', width: large ? 1.15 : 0.8, radius: 3, opacity: large ? 0.52 : 0.40
+      });
+      drawSmoothedPredLine(predTrail5, {
+        color: '#22d3ee', width: large ? 1.05 : 0.75, radius: 2, opacity: large ? 0.48 : 0.36
+      });
+
       const histPath = hist
         .map((d, idx) => `${idx === 0 ? 'M' : 'L'}${xOf(idx).toFixed(1)},${yOf(Number(d[1])).toFixed(1)}`)
         .join(' ');
@@ -2495,52 +2544,6 @@
         d: centerPath, fill: 'none', stroke: '#475569',
         'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '4 3'
       }));
-
-      // Smoothed thin faint solid curve for prior unmatured predictions (eliminating day-to-day jitter)
-      const drawSmoothedFutureLine = (pts, { color, width, radius, opacity }) => {
-        if (!pts || pts.length < 2) return;
-        const nPts = pts.length;
-        const smoothed = pts.map(([st, val], idx) => {
-          if (idx === nPts - 1) return [xOf(st), yOf(val)];
-          let wSum = 0;
-          let vSum = 0;
-          const lo = Math.max(0, idx - radius);
-          const hi = Math.min(nPts - 1, idx + radius);
-          for (let j = lo; j <= hi; j++) {
-            const w = (radius + 1) - Math.abs(j - idx);
-            vSum += pts[j][1] * w;
-            wSum += w;
-          }
-          return [xOf(st), yOf(vSum / Math.max(1e-6, wSum))];
-        });
-
-        let dStr = `M${smoothed[0][0].toFixed(1)},${smoothed[0][1].toFixed(1)}`;
-        if (smoothed.length === 2) {
-          dStr += ` L${smoothed[1][0].toFixed(1)},${smoothed[1][1].toFixed(1)}`;
-        } else {
-          for (let i = 1; i < smoothed.length - 1; i++) {
-            const xc = (smoothed[i][0] + smoothed[i + 1][0]) * 0.5;
-            const yc = (smoothed[i][1] + smoothed[i + 1][1]) * 0.5;
-            dStr += ` Q${smoothed[i][0].toFixed(1)},${smoothed[i][1].toFixed(1)} ${xc.toFixed(1)},${yc.toFixed(1)}`;
-          }
-          const last = smoothed[smoothed.length - 1];
-          dStr += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
-        }
-
-        futureGroup.appendChild(svgEl('path', {
-          d: dStr, fill: 'none', stroke: color, 'stroke-width': width,
-          'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity
-        }));
-      };
-      drawSmoothedFutureLine(futTrail60, {
-        color: '#a78bfa', width: large ? 1.35 : 0.9, radius: 4, opacity: large ? 0.55 : 0.45
-      });
-      drawSmoothedFutureLine(futTrail20, {
-        color: '#60a5fa', width: large ? 1.15 : 0.8, radius: 2, opacity: large ? 0.50 : 0.40
-      });
-      drawSmoothedFutureLine(futTrail5, {
-        color: '#22d3ee', width: large ? 1.05 : 0.75, radius: 1, opacity: large ? 0.48 : 0.38
-      });
 
       // Today & Future 1W / 1M / 3M dots
       const c1w = f5 ? (f5.pred_return_pct >= 0 ? '#0891b2' : '#dc2626') : '#0891b2';
