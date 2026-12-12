@@ -1474,9 +1474,9 @@
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#7c3aed;opacity:0.6;"></span>과거 3M 예측·공차(연함)</span>
       <span class="legend-item"><span class="legend-x" style="color:#059669;" aria-hidden="true">✕</span>공차 내 적중</span>
       <span class="legend-item"><span class="legend-x" style="color:#ea580c;" aria-hidden="true">✕</span>공차 이탈</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점·궤적</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span><span class="legend-line dashed" style="border-top-color:#2563eb;"></span>미래 1M 궤적(이전 예측)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span><span class="legend-line dashed" style="border-top-color:#7c3aed;"></span>미래 3M 궤적(이전 예측)</span>
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
     </div>
 
@@ -2314,6 +2314,32 @@
 
       // X domain: historical bars [0 .. N-1] + 60 future bars -> N - 1 + 60
       const nHist = hist.length;
+      const collectFutureTrail = (dailyRows, horizon, finalF) => {
+        const byStep = new Map();
+        for (const row of (dailyRows || [])) {
+          if (!row || row.length < 2) continue;
+          const step = Number(row[0]) + horizon;
+          const pred = Number(row[1]);
+          if (step >= nHist - 1 && Number.isFinite(pred)) {
+            byStep.set(step, pred);
+          }
+        }
+        if (finalF && finalF.pred_level != null && Number.isFinite(Number(finalF.pred_level))) {
+          byStep.set((nHist - 1) + horizon, Number(finalF.pred_level));
+        }
+        return Array.from(byStep.entries()).sort((a, b) => a[0] - b[0]);
+      };
+      const futTrail5 = f5 ? collectFutureTrail(target.daily_5d, 5, f5) : [];
+      const futTrail20 = collectFutureTrail(target.daily_20d, 20, f20);
+      const futTrail60 = collectFutureTrail(target.daily_60d, 60, f60);
+      [...futTrail5, ...futTrail20, ...futTrail60].forEach(([, val]) => {
+        if (Number.isFinite(val)) yVals.push(Math.max(softLo, Math.min(softHi, val)));
+      });
+      yMin = Math.min(...yVals);
+      yMax = Math.max(...yVals);
+      const ySpan2 = Math.max(1e-6, yMax - yMin);
+      yMin -= ySpan2 * 0.08;
+      yMax += ySpan2 * 0.10;
       const totalSteps = (nHist - 1) + 60;
       const plotW = W - pad.l - pad.r;
       const plotH = H - pad.t - pad.b;
@@ -2466,9 +2492,42 @@
         (f5 ? ` L${x1w.toFixed(1)},${yOf(f5.pred_level).toFixed(1)}` : '') +
         ` L${x1m.toFixed(1)},${yOf(f20.pred_level).toFixed(1)} L${x3m.toFixed(1)},${yOf(f60.pred_level).toFixed(1)}`;
       futureGroup.appendChild(svgEl('path', {
-        d: centerPath, fill: 'none', stroke: '#475569',
-        'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '4 3'
+        d: centerPath, fill: 'none', stroke: '#94a3b8',
+        'stroke-width': large ? 1.3 : 0.9, 'stroke-dasharray': '3 3', opacity: 0.7
       }));
+
+      // Dashed future trajectories + points built from prior unmatured predictions -> today's targets
+      const drawFutureTrail = (pts, { color, width, dash, dotStep, dotR, opacity }) => {
+        if (!pts || pts.length < 2) return;
+        const dStr = pts
+          .map(([st, val], idx) => `${idx === 0 ? 'M' : 'L'}${xOf(st).toFixed(1)},${yOf(val).toFixed(1)}`)
+          .join(' ');
+        futureGroup.appendChild(svgEl('path', {
+          d: dStr, fill: 'none', stroke: color, 'stroke-width': width,
+          'stroke-dasharray': dash, opacity
+        }));
+        if (large) {
+          pts.forEach(([st, val], idx) => {
+            if (idx === pts.length - 1 || idx % dotStep !== 0) return;
+            futureGroup.appendChild(svgEl('circle', {
+              cx: xOf(st).toFixed(1), cy: yOf(val).toFixed(1), r: dotR,
+              fill: color, stroke: '#ffffff', 'stroke-width': 0.9, opacity: 0.9
+            }));
+          });
+        }
+      };
+      drawFutureTrail(futTrail60, {
+        color: '#7c3aed', width: large ? 2.1 : 1.35, dash: large ? '5 3' : '3 2',
+        dotStep: 3, dotR: 2.6, opacity: 0.92
+      });
+      drawFutureTrail(futTrail20, {
+        color: '#2563eb', width: large ? 1.8 : 1.15, dash: large ? '4 3' : '2.5 2',
+        dotStep: 2, dotR: 2.2, opacity: 0.88
+      });
+      drawFutureTrail(futTrail5, {
+        color: '#0891b2', width: large ? 1.6 : 1.0, dash: '3 2',
+        dotStep: 1, dotR: 2.0, opacity: 0.85
+      });
 
       // Today & Future 1W / 1M / 3M dots
       const c1w = f5 ? (f5.pred_return_pct >= 0 ? '#0891b2' : '#dc2626') : '#0891b2';
