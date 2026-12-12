@@ -1475,8 +1475,8 @@
       <span class="legend-item"><span class="legend-x" style="color:#059669;" aria-hidden="true">✕</span>공차 내 적중</span>
       <span class="legend-item"><span class="legend-x" style="color:#ea580c;" aria-hidden="true">✕</span>공차 이탈</span>
       <span class="legend-item"><span class="legend-dot" style="background:#0891b2;"></span>미래 1W 점</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점 <span class="legend-dot" style="background:#93c5fd;margin-left:3px;"></span>이전 1M</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점 <span class="legend-dot" style="background:#c4b5fd;margin-left:3px;"></span>이전 3M</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점 <span class="legend-line" style="border-top-color:#60a5fa;border-top-width:1.5px;margin-left:3px;opacity:0.7;"></span>이전 1M 추세</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점 <span class="legend-line" style="border-top-color:#a78bfa;border-top-width:1.5px;margin-left:3px;opacity:0.75;"></span>이전 3M 추세</span>
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
     </div>
 
@@ -2496,25 +2496,50 @@
         'stroke-width': large ? 1.8 : 1.2, 'stroke-dasharray': '4 3'
       }));
 
-      // Subtle pastel dots for prior unmatured predictions (without heavy dashed lines)
-      const drawFutureDots = (pts, { color, dotR, opacity }) => {
+      // Smoothed thin faint solid curve for prior unmatured predictions (eliminating day-to-day jitter)
+      const drawSmoothedFutureLine = (pts, { color, width, radius, opacity }) => {
         if (!pts || pts.length < 2) return;
-        for (let idx = 0; idx < pts.length - 1; idx++) {
-          const [st, val] = pts[idx];
-          futureGroup.appendChild(svgEl('circle', {
-            cx: xOf(st).toFixed(1), cy: yOf(val).toFixed(1), r: dotR,
-            fill: color, stroke: 'none', opacity
-          }));
+        const nPts = pts.length;
+        const smoothed = pts.map(([st, val], idx) => {
+          if (idx === nPts - 1) return [xOf(st), yOf(val)];
+          let wSum = 0;
+          let vSum = 0;
+          const lo = Math.max(0, idx - radius);
+          const hi = Math.min(nPts - 1, idx + radius);
+          for (let j = lo; j <= hi; j++) {
+            const w = (radius + 1) - Math.abs(j - idx);
+            vSum += pts[j][1] * w;
+            wSum += w;
+          }
+          return [xOf(st), yOf(vSum / Math.max(1e-6, wSum))];
+        });
+
+        let dStr = `M${smoothed[0][0].toFixed(1)},${smoothed[0][1].toFixed(1)}`;
+        if (smoothed.length === 2) {
+          dStr += ` L${smoothed[1][0].toFixed(1)},${smoothed[1][1].toFixed(1)}`;
+        } else {
+          for (let i = 1; i < smoothed.length - 1; i++) {
+            const xc = (smoothed[i][0] + smoothed[i + 1][0]) * 0.5;
+            const yc = (smoothed[i][1] + smoothed[i + 1][1]) * 0.5;
+            dStr += ` Q${smoothed[i][0].toFixed(1)},${smoothed[i][1].toFixed(1)} ${xc.toFixed(1)},${yc.toFixed(1)}`;
+          }
+          const last = smoothed[smoothed.length - 1];
+          dStr += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
         }
+
+        futureGroup.appendChild(svgEl('path', {
+          d: dStr, fill: 'none', stroke: color, 'stroke-width': width,
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity
+        }));
       };
-      drawFutureDots(futTrail60, {
-        color: '#c4b5fd', dotR: large ? 1.7 : 0.95, opacity: large ? 0.62 : 0.50
+      drawSmoothedFutureLine(futTrail60, {
+        color: '#a78bfa', width: large ? 1.35 : 0.9, radius: 4, opacity: large ? 0.55 : 0.45
       });
-      drawFutureDots(futTrail20, {
-        color: '#93c5fd', dotR: large ? 1.5 : 0.85, opacity: large ? 0.62 : 0.50
+      drawSmoothedFutureLine(futTrail20, {
+        color: '#60a5fa', width: large ? 1.15 : 0.8, radius: 2, opacity: large ? 0.50 : 0.40
       });
-      drawFutureDots(futTrail5, {
-        color: '#67e8f9', dotR: large ? 1.4 : 0.8, opacity: large ? 0.65 : 0.52
+      drawSmoothedFutureLine(futTrail5, {
+        color: '#22d3ee', width: large ? 1.05 : 0.75, radius: 1, opacity: large ? 0.48 : 0.38
       });
 
       // Today & Future 1W / 1M / 3M dots
