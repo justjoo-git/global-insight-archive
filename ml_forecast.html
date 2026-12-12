@@ -1182,6 +1182,47 @@
     .trade-buy { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .trade-sell { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .trade-hold { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+
+    .modal-diag-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 8px 0 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--text);
+    }
+
+    .diag-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.72rem;
+      background: #ffffff;
+      border: 1px solid #dbe2ec;
+    }
+
+    .diag-pos { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+    .diag-neg { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
+    .diag-warn { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+
+    .tt-news-row {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.35);
+      font-size: 0.74rem;
+      line-height: 1.4;
+      color: #f1f5f9;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
@@ -1459,6 +1500,10 @@
         <button type="button" class="btn" data-hist-overlay="all">과거 모두(1W·1M·3M)</button>
         <button type="button" class="btn" data-hist-overlay="none">과거 예측 숨김</button>
         <button type="button" class="btn active" id="toggle-ref-line" aria-pressed="true" title="최근 20거래일 3개월(60d) 예측 목표가의 중간값 수평 기준선 표시">3M 추세 기준선</button>
+        <button type="button" class="btn active" data-trail-toggle="5" aria-pressed="true" title="1W 연속 예측 흐름선 표시">1W선</button>
+        <button type="button" class="btn active" data-trail-toggle="20" aria-pressed="true" title="1M 연속 예측 흐름선 표시">1M선</button>
+        <button type="button" class="btn active" data-trail-toggle="60" aria-pressed="true" title="3M 연속 예측 흐름선 표시">3M선</button>
+        <button type="button" class="btn active" id="toggle-news-pins" aria-pressed="true" title="차트 위 주요 뉴스 이벤트 핀 표시">뉴스 핀</button>
       </div>
     </div>
 
@@ -1466,6 +1511,7 @@
       <div class="chart-tooltip" id="chart-tooltip" role="status" aria-live="polite"></div>
       <div class="svg-box" id="featured-chart-box"></div>
     </div>
+    <div class="modal-diag-bar" id="modal-diag-bar"></div>
     <div class="mobile-chart-hint">차트 위를 탭하거나 아래 타임머신 슬라이더를 움직이면 해당 기준일의 1W·1M·3M 예측 vs 실제 흐름이 표시됩니다.</div>
     <div class="chart-legend" style="margin:8px 0 10px;">
       <span class="legend-item"><span class="legend-line"></span>실제 지수</span>
@@ -1478,6 +1524,7 @@
       <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점 <span class="legend-line" style="border-top-color:#60a5fa;border-top-width:1.5px;margin-left:3px;opacity:0.75;"></span>1M 예측 흐름</span>
       <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점 <span class="legend-line" style="border-top-color:#a78bfa;border-top-width:1.5px;margin-left:3px;opacity:0.8;"></span>3M 예측 흐름</span>
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#2563eb;"></span>/<span class="legend-dot" style="background:#dc2626;"></span>주요 호재·악재 뉴스 핀</span>
     </div>
 
     <div class="timemachine-bar" aria-label="타임머신 기준일 되감기">
@@ -1506,6 +1553,10 @@
       scope: 'equity_16',
       histOverlay: '20',
       showRefLine: true,
+      showTrail5: true,
+      showTrail20: true,
+      showTrail60: true,
+      showNewsPins: true,
       selectedTicker: '^KS11',
       tmDate: null,
       data: null
@@ -1876,7 +1927,7 @@
       return row;
     }
 
-    function showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, isToday, target) {
+    function showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, isToday, target, hoverIdx = -1) {
       const tt = document.getElementById('chart-tooltip');
       if (!tt) return;
 
@@ -1894,7 +1945,7 @@
       const sub = document.createElement('div');
       sub.className = 'tt-sub';
       if (isToday) {
-        sub.textContent = '차트 위 날짜에 마우스를 올리면 해당 시점 예측 vs 실제 흐름이 표시됩니다';
+        sub.textContent = '차트 위 과거·미래 구간에 마우스를 올리면 해당 시점 예측과 뉴스 이벤트를 볼 수 있습니다';
       } else if (refEvalDt && refEvalDt !== hoverDt) {
         sub.textContent = `근접 평가 기준일: ${refEvalDt} (출발가 ${fmtPrice((r5 || r20 || r60)?.baseClose ?? hoverClose, ticker)}) · 클릭 시 고정`;
       } else {
@@ -1918,6 +1969,78 @@
         );
       }
 
+      tt.replaceChildren(head, rowsWrap);
+
+      if (hoverIdx >= 0 && Array.isArray(target.news_events) && target.news_events.length) {
+        const hist = target.history || [];
+        let bestEv = null;
+        let bestDist = Infinity;
+        for (const ev of target.news_events) {
+          const evIdx = mapDateToHistIndex(hist, ev.d);
+          if (evIdx >= 0) {
+            const dist = Math.abs(evIdx - hoverIdx);
+            if (dist <= 2 && dist < bestDist) {
+              bestDist = dist;
+              bestEv = ev;
+            }
+          }
+        }
+        if (bestEv) {
+          const nRow = document.createElement('div');
+          nRow.className = 'tt-news-row';
+          const tag = document.createElement('span');
+          tag.className = `news-tag ${bestEv.sign >= 0 ? 'news-tag-pos' : 'news-tag-neg'}`;
+          tag.textContent = bestEv.sign >= 0 ? '호재' : '악재';
+          const msg = document.createElement('span');
+          msg.textContent = `${bestEv.d.slice(5)} (${bestEv.c}) ${bestEv.text}`;
+          nRow.append(tag, msg);
+          tt.appendChild(nRow);
+        }
+      }
+    }
+
+    function showFutureStepTooltip(futStep, nHist, curClose, valsByH, target) {
+      const tt = document.getElementById('chart-tooltip');
+      if (!tt) return;
+      const ticker = target.ticker;
+      const hist = target.history || [];
+      const deltaDays = futStep - (nHist - 1);
+      const weeksApprox = (deltaDays / 5).toFixed(1);
+
+      const head = document.createElement('div');
+      head.className = 'tt-head';
+      const title = document.createElement('div');
+      title.className = 'tt-title';
+      title.textContent = `미래 +${deltaDays}거래일 (약 ${weeksApprox}주 뒤) · 현재가 ${fmtPrice(curClose, ticker)}`;
+      const sub = document.createElement('div');
+      sub.className = 'tt-sub';
+      sub.textContent = '과거 일별 예측치 기반 미래 궤적 스냅샷';
+      head.append(title, sub);
+
+      const rowsWrap = document.createElement('div');
+      rowsWrap.className = 'tt-rows';
+      const defs = [
+        ['1W(5d)', 'tt-h1w', 5, valsByH[5]],
+        ['1M(20d)', 'tt-h1m', 20, valsByH[20]],
+        ['3M(60d)', 'tt-h3m', 60, valsByH[60]]
+      ];
+      defs.forEach(([lbl, cls, h, val]) => {
+        const row = document.createElement('div');
+        row.className = 'tt-row';
+        const tag = document.createElement('span');
+        tag.className = cls;
+        tag.textContent = lbl;
+        row.appendChild(tag);
+        if (val == null || deltaDays > h) {
+          row.append(' · 기간 초과');
+        } else {
+          const pct = curClose ? ((val / curClose - 1) * 100) : 0;
+          const origIdx = futStep - h;
+          const origDt = (origIdx >= 0 && origIdx < hist.length) ? hist[origIdx][0].slice(5) : null;
+          row.append(` 예상 ${fmtPrice(val, ticker)} (${fmtPct(pct, 1)})${origDt ? ` · 예측기준 ${origDt}` : ''}`);
+        }
+        rowsWrap.appendChild(row);
+      });
       tt.replaceChildren(head, rowsWrap);
     }
 
@@ -2255,7 +2378,11 @@
       });
     }
 
-    function buildTargetChartSvg(target, { large = false, histOverlay = '20', tmDate = null, showRefLine = state.showRefLine } = {}) {
+    function buildTargetChartSvg(target, {
+      large = false, histOverlay = '20', tmDate = null, showRefLine = state.showRefLine,
+      showTrail5 = state.showTrail5, showTrail20 = state.showTrail20, showTrail60 = state.showTrail60,
+      showNewsPins = state.showNewsPins
+    } = {}) {
       const W = large ? 900 : 320;
       const H = large ? 344 : 148;
       const pad = large
@@ -2484,15 +2611,21 @@
           'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity
         }));
       };
-      drawSmoothedPredLine(predTrail60, {
-        color: '#a78bfa', width: large ? 1.35 : 0.9, radius: 4, opacity: large ? 0.58 : 0.45
-      });
-      drawSmoothedPredLine(predTrail20, {
-        color: '#60a5fa', width: large ? 1.15 : 0.8, radius: 3, opacity: large ? 0.52 : 0.40
-      });
-      drawSmoothedPredLine(predTrail5, {
-        color: '#22d3ee', width: large ? 1.05 : 0.75, radius: 2, opacity: large ? 0.48 : 0.36
-      });
+      if (showTrail60) {
+        drawSmoothedPredLine(predTrail60, {
+          color: '#a78bfa', width: large ? 1.35 : 0.9, radius: 4, opacity: large ? 0.58 : 0.45
+        });
+      }
+      if (showTrail20) {
+        drawSmoothedPredLine(predTrail20, {
+          color: '#60a5fa', width: large ? 1.15 : 0.8, radius: 3, opacity: large ? 0.52 : 0.40
+        });
+      }
+      if (showTrail5) {
+        drawSmoothedPredLine(predTrail5, {
+          color: '#22d3ee', width: large ? 1.05 : 0.75, radius: 2, opacity: large ? 0.48 : 0.36
+        });
+      }
 
       const histPath = hist
         .map((d, idx) => `${idx === 0 ? 'M' : 'L'}${xOf(idx).toFixed(1)},${yOf(Number(d[1])).toFixed(1)}`)
@@ -2677,7 +2810,40 @@
         const defaultRefIdx = tmActive && tmIdx >= 0 ? tmIdx : nHist - 1;
         updateRefLine(defaultRefIdx, false);
 
+        // News Event Catalyst Pins on historical price line (Feature 1)
+        const newsPinsGroup = svgEl('g', { class: 'news-pins-layer', opacity: tmActive ? 0.35 : 1, 'pointer-events': 'none' });
+        svg.appendChild(newsPinsGroup);
+        if (showNewsPins && Array.isArray(target.news_events)) {
+          target.news_events.forEach((ev) => {
+            const evIdx = mapDateToHistIndex(hist, ev.d);
+            if (evIdx < 0) return;
+            const px = xOf(evIdx);
+            const py = yOf(Number(hist[evIdx][1]));
+            const pCol = ev.sign >= 0 ? '#2563eb' : '#dc2626';
+            newsPinsGroup.appendChild(svgEl('circle', {
+              cx: px.toFixed(1), cy: py.toFixed(1), r: 6.8,
+              fill: ev.sign >= 0 ? 'rgba(37, 99, 235, 0.16)' : 'rgba(220, 38, 38, 0.16)'
+            }));
+            newsPinsGroup.appendChild(svgEl('circle', {
+              cx: px.toFixed(1), cy: py.toFixed(1), r: 3.8,
+              fill: pCol, stroke: '#ffffff', 'stroke-width': 1.3
+            }));
+          });
+        }
+
         // Dynamic Hover Crosshair & Multi-Horizon Comparison Cone
+        const trailMap5 = new Map(predTrail5);
+        const trailMap20 = new Map(predTrail20);
+        const trailMap60 = new Map(predTrail60);
+        const lookupNearestTrail = (mp, step) => {
+          if (mp.has(step)) return mp.get(step);
+          for (let d = 1; d <= 3; d++) {
+            if (mp.has(step - d)) return mp.get(step - d);
+            if (mp.has(step + d)) return mp.get(step + d);
+          }
+          return null;
+        };
+
         const hoverClipGroup = svgEl('g', { class: 'hover-clip-layer', 'pointer-events': 'none' });
         const hoverTopGroup = svgEl('g', { class: 'hover-top-layer', 'pointer-events': 'none' });
         plotGroup.appendChild(hoverClipGroup);
@@ -2692,7 +2858,54 @@
 
         let lastHoverIdx = -1;
         const inspectIndex = (idx) => {
-          const clampedIdx = Math.max(0, Math.min(nHist - 1, idx));
+          const clampedStep = Math.max(0, Math.min(totalSteps, idx));
+          if (clampedStep > nHist - 1) {
+            oosGroup.setAttribute('opacity', '0.45');
+            futureGroup.setAttribute('opacity', '1');
+            tmClipGroup.setAttribute('opacity', '0.2');
+            tmTopGroup.setAttribute('opacity', '0.2');
+            hoverClipGroup.replaceChildren();
+            hoverTopGroup.replaceChildren();
+
+            const fx = xOf(clampedStep);
+            hoverTopGroup.appendChild(svgEl('line', {
+              x1: fx.toFixed(1), x2: fx.toFixed(1), y1: pad.t, y2: H - pad.b,
+              stroke: '#7c3aed', 'stroke-width': 1.4, 'stroke-dasharray': '4 3'
+            }));
+            const deltaDays = clampedStep - (nHist - 1);
+            const fBadge = `미래 +${deltaDays}일`;
+            const fBadgeW = Math.max(76, fBadge.length * 7.2 + 14);
+            const fBadgeX = Math.max(pad.l + 2, Math.min(W - pad.r - fBadgeW - 2, fx - fBadgeW / 2));
+            hoverTopGroup.appendChild(svgEl('rect', {
+              x: fBadgeX, y: pad.t + 2, width: fBadgeW, height: 17, rx: 4, fill: '#7c3aed'
+            }));
+            hoverTopGroup.appendChild(svgEl('text', {
+              x: fBadgeX + fBadgeW / 2, y: pad.t + 13.5,
+              'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#ffffff'
+            }, fBadge));
+
+            const valsByH = {
+              5: deltaDays <= 5 ? lookupNearestTrail(trailMap5, clampedStep) : null,
+              20: deltaDays <= 20 ? lookupNearestTrail(trailMap20, clampedStep) : null,
+              60: deltaDays <= 60 ? lookupNearestTrail(trailMap60, clampedStep) : null,
+            };
+            [
+              [showTrail60, valsByH[60], '#7c3aed', 4.2],
+              [showTrail20, valsByH[20], '#2563eb', 3.8],
+              [showTrail5, valsByH[5], '#0891b2', 3.4],
+            ].forEach(([enabled, v, col, rr]) => {
+              if (!enabled || v == null) return;
+              hoverTopGroup.appendChild(svgEl('circle', {
+                cx: fx.toFixed(1), cy: yOf(v).toFixed(1), r: rr,
+                fill: col, stroke: '#ffffff', 'stroke-width': 1.4
+              }));
+            });
+            updateRefLine(nHist - 1, false);
+            showFutureStepTooltip(clampedStep, nHist, curY, valsByH, target);
+            return;
+          }
+
+          const clampedIdx = clampedStep;
           const isToday = clampedIdx === nHist - 1;
           const hoverDt = hist[clampedIdx][0];
           const hoverClose = Number(hist[clampedIdx][1]);
@@ -2708,7 +2921,7 @@
               hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: true, totalSteps
             });
             updateRefLine(clampedIdx, true);
-            showMultiHorizonTooltip(hoverDt, hoverClose, hoverDt, null, null, null, true, target);
+            showMultiHorizonTooltip(hoverDt, hoverClose, hoverDt, null, null, null, true, target, clampedIdx);
             return;
           }
 
@@ -2728,7 +2941,7 @@
             hoverIdx: clampedIdx, hoverDt, hoverClose, isToday: false, badgePrefix: '날짜', totalSteps
           });
           updateRefLine(clampedIdx, true);
-          showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, false, target);
+          showMultiHorizonTooltip(hoverDt, hoverClose, refEvalDt, r5, r20, r60, false, target, clampedIdx);
         };
 
         const clearHover = () => {
@@ -2748,7 +2961,7 @@
           if (!rect.width) return nHist - 1;
           const svgX = ((evt.clientX - rect.left) / rect.width) * W;
           const rawStep = ((svgX - pad.l) / plotW) * totalSteps;
-          return Math.max(0, Math.min(nHist - 1, Math.round(rawStep)));
+          return Math.max(0, Math.min(totalSteps, Math.round(rawStep)));
         };
 
         scrubber.addEventListener('pointermove', (evt) => {
@@ -2795,9 +3008,9 @@
             return;
           }
           if (evt.key === 'Home') kbIdx = 0;
-          else if (evt.key === 'End') kbIdx = nHist - 1;
+          else if (evt.key === 'End') kbIdx = totalSteps;
           else if (evt.key === 'ArrowLeft') kbIdx = Math.max(0, kbIdx - 1);
-          else if (evt.key === 'ArrowRight') kbIdx = Math.min(nHist - 1, kbIdx + 1);
+          else if (evt.key === 'ArrowRight') kbIdx = Math.min(totalSteps, kbIdx + 1);
           inspectIndex(kbIdx);
         });
       }
@@ -3022,7 +3235,73 @@
       });
 
       const box = document.getElementById('featured-chart-box');
-      box.replaceChildren(buildTargetChartSvg(t, { large: true, histOverlay: state.histOverlay, tmDate: state.tmDate, showRefLine: state.showRefLine }));
+      box.replaceChildren(buildTargetChartSvg(t, {
+        large: true, histOverlay: state.histOverlay, tmDate: state.tmDate, showRefLine: state.showRefLine,
+        showTrail5: state.showTrail5, showTrail20: state.showTrail20, showTrail60: state.showTrail60,
+        showNewsPins: state.showNewsPins
+      }));
+
+      // Automatic 1-Line Model Diagnosis Bar (Feature 2)
+      const diagBar = document.getElementById('modal-diag-bar');
+      if (diagBar) {
+        diagBar.replaceChildren();
+        const addDiagPill = (text, cls = '') => {
+          const sp = document.createElement('span');
+          sp.className = `diag-pill ${cls}`.trim();
+          sp.textContent = text;
+          diagBar.appendChild(sp);
+        };
+
+        const bt20 = (t.bt_hist_20d || []).slice(-20);
+        if (bt20.length >= 3) {
+          const diffs = bt20
+            .map((r) => (r[7] ? ((Number(r[1]) - Number(r[7])) / Number(r[7])) * 100 : null))
+            .filter((v) => v != null && Number.isFinite(v));
+          if (diffs.length) {
+            const meanBias = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+            const biasTxt = Math.abs(meanBias) < 1.2
+              ? `1M 예측 편향: 균형 (${meanBias >= 0 ? '+' : ''}${meanBias.toFixed(1)}%)`
+              : (meanBias > 0
+                ? `1M 예측 편향: 실제보다 +${meanBias.toFixed(1)}% 낙관`
+                : `1M 예측 편향: 실제보다 ${meanBias.toFixed(1)}% 보수`);
+            addDiagPill(biasTxt, Math.abs(meanBias) >= 2.5 ? 'diag-warn' : '');
+          }
+        }
+
+        const d60 = t.daily_60d || [];
+        if (d60.length >= 10 && t.f60?.pred_level) {
+          const pastRow = d60[Math.max(0, d60.length - 10)];
+          const pastPred = Number(pastRow[1]);
+          const curPred = Number(t.f60.pred_level);
+          if (pastPred > 0 && Number.isFinite(curPred)) {
+            const chg = ((curPred - pastPred) / pastPred) * 100;
+            const slopeTxt = Math.abs(chg) < 1.0
+              ? `최근 2주 3M 목표가: 보합 (${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%)`
+              : (chg > 0
+                ? `최근 2주 3M 목표가: 상향 (+${chg.toFixed(1)}%)`
+                : `최근 2주 3M 목표가: 하향 (${chg.toFixed(1)}%)`);
+            addDiagPill(slopeTxt, chg >= 1.0 ? 'diag-pos' : (chg <= -1.0 ? 'diag-neg' : ''));
+          }
+        }
+
+        const s5 = t.f5 ? t.f5.pred_return_pct >= 0 : null;
+        const s20 = t.f20.pred_return_pct >= 0;
+        const s60 = t.f60.pred_return_pct >= 0;
+        let alignTxt = '기간별 혼조';
+        let alignCls = '';
+        if ((s5 === null || s5) && s20 && s60) {
+          alignTxt = '단·중·장기 동반 강세';
+          alignCls = 'diag-pos';
+        } else if ((s5 === null || !s5) && !s20 && !s60) {
+          alignTxt = '단·중·장기 동반 약세';
+          alignCls = 'diag-neg';
+        } else if ((s5 === false || !s20) && s60) {
+          alignTxt = '단기 조정 · 장기 반등형';
+        } else if ((s5 === true || s20) && !s60) {
+          alignTxt = '단기 반등 · 장기 신중형';
+        }
+        addDiagPill(alignTxt, alignCls);
+      }
 
       _populateNewsBox(document.getElementById('modal-news'), t, '최근 15개 섹터 ABSA 호재 · 악재 뉴스 근거');
       renderDetail(t);
@@ -3725,6 +4004,28 @@
         refLineToggleBtn.setAttribute('aria-pressed', state.showRefLine ? 'true' : 'false');
         renderFeatured();
         renderMiniGrid();
+      });
+    }
+
+    document.querySelectorAll('[data-trail-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const h = Number(btn.dataset.trailToggle);
+        const key = h === 5 ? 'showTrail5' : (h === 20 ? 'showTrail20' : 'showTrail60');
+        state[key] = !state[key];
+        btn.classList.toggle('active', state[key]);
+        btn.setAttribute('aria-pressed', state[key] ? 'true' : 'false');
+        renderFeatured();
+        renderMiniGrid();
+      });
+    });
+
+    const newsPinsToggleBtn = document.getElementById('toggle-news-pins');
+    if (newsPinsToggleBtn) {
+      newsPinsToggleBtn.addEventListener('click', () => {
+        state.showNewsPins = !state.showNewsPins;
+        newsPinsToggleBtn.classList.toggle('active', state.showNewsPins);
+        newsPinsToggleBtn.setAttribute('aria-pressed', state.showNewsPins ? 'true' : 'false');
+        renderFeatured();
       });
     }
 
