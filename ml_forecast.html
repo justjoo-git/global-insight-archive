@@ -272,7 +272,9 @@
 
     .chart-tooltip {
       width: 100%;
-      margin-bottom: 8px;
+      margin-top: 8px;
+      margin-bottom: 0;
+      min-height: 98px;
       background: #0f172a;
       color: #f8fafc;
       border-radius: 9px;
@@ -1508,8 +1510,8 @@
     </div>
 
     <div class="chart-stage" id="featured-chart-stage">
-      <div class="chart-tooltip" id="chart-tooltip" role="status" aria-live="polite"></div>
       <div class="svg-box" id="featured-chart-box"></div>
+      <div class="chart-tooltip" id="chart-tooltip" role="status" aria-live="polite"></div>
     </div>
     <div class="modal-diag-bar" id="modal-diag-bar"></div>
     <div class="mobile-chart-hint">차트 위를 탭하거나 아래 타임머신 슬라이더를 움직이면 해당 기준일의 1W·1M·3M 예측 vs 실제 흐름이 표시됩니다.</div>
