@@ -1038,7 +1038,7 @@
     /* Weekly TOP 5 Portfolio Equity Curve & Trade Log */
     .pf-kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 10px;
       margin: 10px 0 14px;
     }
@@ -1051,6 +1051,16 @@
       display: grid;
       gap: 4px;
       font-variant-numeric: tabular-nums;
+    }
+
+    .pf-kpi-card.pf-c3 {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+    }
+
+    .pf-kpi-card.pf-c5 {
+      background: #f5f3ff;
+      border-color: #ddd6fe;
     }
 
     .pf-kpi-card.pf-top5 {
@@ -1184,6 +1194,8 @@
     .trade-buy { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .trade-sell { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .trade-hold { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+    .trade-safe-bond { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .trade-safe-cash { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
 
     .modal-diag-bar {
       display: flex;
@@ -1213,18 +1225,6 @@
     .diag-pos { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
     .diag-neg { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
     .diag-warn { color: #b45309; background: #fffbeb; border-color: #fde68a; }
-
-    .tt-news-row {
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px dashed rgba(148, 163, 184, 0.35);
-      font-size: 0.74rem;
-      line-height: 1.4;
-      color: #f1f5f9;
-      display: flex;
-      align-items: flex-start;
-      gap: 6px;
-    }
   </style>
 </head>
 <body>
@@ -1338,12 +1338,14 @@
 
     <section class="panel-card" id="portfolio-panel" aria-label="주간 TOP 5 가상 리밸런싱 누적 수익곡선">
       <div class="section-header">
-        <h2>주간 TOP 5 가상 리밸런싱 누적 수익곡선 (100.0 출발 · 거래비용 반영)</h2>
+        <h2>주간 가상 리밸런싱 누적 수익곡선 (단순 TOP 5 vs 방어형 C3·C5 · 100.0 출발)</h2>
         <span class="hint" id="pf-meta">-</span>
       </div>
       <div class="pf-kpi-grid" id="pf-kpi-grid"></div>
       <div class="pf-chart-wrap" id="pf-chart-wrap">
         <div class="pf-legend">
+          <span class="pf-legend-item"><i class="pf-dot" style="background:#059669;"></i>C3 레짐→국채(IEF)</span>
+          <span class="pf-legend-item"><i class="pf-dot" style="background:#7c3aed;"></i>C5 시장폭→예금(IRX)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#1d4ed8;"></i>AI TOP 5 (수수료 차감)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#0891b2;"></i>주식·섹터 21종 평균</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#64748b;"></i>S&amp;P 500 (^GSPC)</span>
@@ -1363,7 +1365,7 @@
                 <th>- 교체 매도</th>
                 <th>유지 보유</th>
                 <th>주간 수익률 (비용)</th>
-                <th>누적 자산 (TOP5 / S&amp;P)</th>
+                <th>누적 자산 (C3 / C5 / TOP5)</th>
               </tr>
             </thead>
             <tbody id="pf-trade-tbody"></tbody>
@@ -1505,7 +1507,6 @@
         <button type="button" class="btn active" data-trail-toggle="5" aria-pressed="true" title="1W 연속 예측 흐름선 표시">1W선</button>
         <button type="button" class="btn active" data-trail-toggle="20" aria-pressed="true" title="1M 연속 예측 흐름선 표시">1M선</button>
         <button type="button" class="btn active" data-trail-toggle="60" aria-pressed="true" title="3M 연속 예측 흐름선 표시">3M선</button>
-        <button type="button" class="btn active" id="toggle-news-pins" aria-pressed="true" title="차트 위 주요 뉴스 이벤트 핀 표시">뉴스 핀</button>
       </div>
     </div>
 
@@ -1526,7 +1527,6 @@
       <span class="legend-item"><span class="legend-dot" style="background:#1d4ed8;"></span>미래 1M 점 <span class="legend-line" style="border-top-color:#60a5fa;border-top-width:1.5px;margin-left:3px;opacity:0.75;"></span>1M 예측 흐름</span>
       <span class="legend-item"><span class="legend-dot" style="background:#7c3aed;"></span>미래 3M 점 <span class="legend-line" style="border-top-color:#a78bfa;border-top-width:1.5px;margin-left:3px;opacity:0.8;"></span>3M 예측 흐름</span>
       <span class="legend-item"><span class="legend-line dashed" style="border-top-color:#d97706;"></span>3M 추세 기준선(20일 중간값)</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#2563eb;"></span>/<span class="legend-dot" style="background:#dc2626;"></span>주요 호재·악재 뉴스 핀</span>
     </div>
 
     <div class="timemachine-bar" aria-label="타임머신 기준일 되감기">
@@ -1558,7 +1558,6 @@
       showTrail5: true,
       showTrail20: true,
       showTrail60: true,
-      showNewsPins: true,
       selectedTicker: '^KS11',
       tmDate: null,
       data: null
@@ -1947,7 +1946,7 @@
       const sub = document.createElement('div');
       sub.className = 'tt-sub';
       if (isToday) {
-        sub.textContent = '차트 위 과거·미래 구간에 마우스를 올리면 해당 시점 예측과 뉴스 이벤트를 볼 수 있습니다';
+        sub.textContent = '차트 위 과거·미래 구간에 마우스를 올리면 해당 시점 예측과 실제 흐름을 볼 수 있습니다';
       } else if (refEvalDt && refEvalDt !== hoverDt) {
         sub.textContent = `근접 평가 기준일: ${refEvalDt} (출발가 ${fmtPrice((r5 || r20 || r60)?.baseClose ?? hoverClose, ticker)}) · 클릭 시 고정`;
       } else {
@@ -1972,33 +1971,6 @@
       }
 
       tt.replaceChildren(head, rowsWrap);
-
-      if (hoverIdx >= 0 && Array.isArray(target.news_events) && target.news_events.length) {
-        const hist = target.history || [];
-        let bestEv = null;
-        let bestDist = Infinity;
-        for (const ev of target.news_events) {
-          const evIdx = mapDateToHistIndex(hist, ev.d);
-          if (evIdx >= 0) {
-            const dist = Math.abs(evIdx - hoverIdx);
-            if (dist <= 2 && dist < bestDist) {
-              bestDist = dist;
-              bestEv = ev;
-            }
-          }
-        }
-        if (bestEv) {
-          const nRow = document.createElement('div');
-          nRow.className = 'tt-news-row';
-          const tag = document.createElement('span');
-          tag.className = `news-tag ${bestEv.sign >= 0 ? 'news-tag-pos' : 'news-tag-neg'}`;
-          tag.textContent = bestEv.sign >= 0 ? '호재' : '악재';
-          const msg = document.createElement('span');
-          msg.textContent = `${bestEv.d.slice(5)} (${bestEv.c}) ${bestEv.text}`;
-          nRow.append(tag, msg);
-          tt.appendChild(nRow);
-        }
-      }
     }
 
     function showFutureStepTooltip(futStep, nHist, curClose, valsByH, target) {
@@ -2382,8 +2354,7 @@
 
     function buildTargetChartSvg(target, {
       large = false, histOverlay = '20', tmDate = null, showRefLine = state.showRefLine,
-      showTrail5 = state.showTrail5, showTrail20 = state.showTrail20, showTrail60 = state.showTrail60,
-      showNewsPins = state.showNewsPins
+      showTrail5 = state.showTrail5, showTrail20 = state.showTrail20, showTrail60 = state.showTrail60
     } = {}) {
       const W = large ? 900 : 320;
       const H = large ? 344 : 148;
@@ -2812,27 +2783,6 @@
         const defaultRefIdx = tmActive && tmIdx >= 0 ? tmIdx : nHist - 1;
         updateRefLine(defaultRefIdx, false);
 
-        // News Event Catalyst Pins on historical price line (Feature 1)
-        const newsPinsGroup = svgEl('g', { class: 'news-pins-layer', opacity: tmActive ? 0.35 : 1, 'pointer-events': 'none' });
-        svg.appendChild(newsPinsGroup);
-        if (showNewsPins && Array.isArray(target.news_events)) {
-          target.news_events.forEach((ev) => {
-            const evIdx = mapDateToHistIndex(hist, ev.d);
-            if (evIdx < 0) return;
-            const px = xOf(evIdx);
-            const py = yOf(Number(hist[evIdx][1]));
-            const pCol = ev.sign >= 0 ? '#2563eb' : '#dc2626';
-            newsPinsGroup.appendChild(svgEl('circle', {
-              cx: px.toFixed(1), cy: py.toFixed(1), r: 6.8,
-              fill: ev.sign >= 0 ? 'rgba(37, 99, 235, 0.16)' : 'rgba(220, 38, 38, 0.16)'
-            }));
-            newsPinsGroup.appendChild(svgEl('circle', {
-              cx: px.toFixed(1), cy: py.toFixed(1), r: 3.8,
-              fill: pCol, stroke: '#ffffff', 'stroke-width': 1.3
-            }));
-          });
-        }
-
         // Dynamic Hover Crosshair & Multi-Horizon Comparison Cone
         const trailMap5 = new Map(predTrail5);
         const trailMap20 = new Map(predTrail20);
@@ -3239,8 +3189,7 @@
       const box = document.getElementById('featured-chart-box');
       box.replaceChildren(buildTargetChartSvg(t, {
         large: true, histOverlay: state.histOverlay, tmDate: state.tmDate, showRefLine: state.showRefLine,
-        showTrail5: state.showTrail5, showTrail20: state.showTrail20, showTrail60: state.showTrail60,
-        showNewsPins: state.showNewsPins
+        showTrail5: state.showTrail5, showTrail20: state.showTrail20, showTrail60: state.showTrail60
       }));
 
       // Automatic 1-Line Model Diagnosis Bar (Feature 2)
@@ -3662,6 +3611,8 @@
       kpiGrid.replaceChildren();
       const s = pf.summary || {};
       const cardDefs = [
+        { key: 'c3', title: 'C3 레짐→국채 IEF', cls: 'pf-c3', note: `승률 ${s.c3?.win_rate_pct ?? '-'}% · 국채대피 ${s.c3?.safe_pct ?? '-'}% · 비용 -${s.c3?.total_cost_pct ?? '-'}%` },
+        { key: 'c5', title: 'C5 시장폭→예금', cls: 'pf-c5', note: `승률 ${s.c5?.win_rate_pct ?? '-'}% · 예금대피 ${s.c5?.safe_pct ?? '-'}% · 비용 -${s.c5?.total_cost_pct ?? '-'}%` },
         { key: 'top5', title: 'AI TOP 5 (순수익)', cls: 'pf-top5', note: `승률 ${s.top5?.win_rate_pct ?? '-'}% · 총비용 -${pf.total_cost_pct}%` },
         { key: 'ew', title: '주식·섹터 21종 평균', cls: '', note: `승률 ${s.ew?.win_rate_pct ?? '-'}% · 동일비중` },
         { key: 'sp500', title: 'S&P 500 (^GSPC)', cls: '', note: `승률 ${s.sp500?.win_rate_pct ?? '-'}% · 단순보유` },
@@ -3691,8 +3642,8 @@
       // Build SVG equity curve chart
       const svgBox = document.getElementById('pf-svg-box');
       svgBox.replaceChildren();
-      const pts = [{ wk: 'START', buy_dt: pf.start_dt, settle_dt: pf.start_dt, eq_top5: 100, eq_ew: 100, eq_sp500: 100, eq_bot5: 100 }, ...pf.weeks];
-      const allVals = pts.flatMap((p) => [p.eq_top5, p.eq_ew, p.eq_sp500, p.eq_bot5]);
+      const pts = [{ wk: 'START', buy_dt: pf.start_dt, settle_dt: pf.start_dt, eq_c3: 100, eq_c5: 100, eq_top5: 100, eq_ew: 100, eq_sp500: 100, eq_bot5: 100 }, ...pf.weeks];
+      const allVals = pts.flatMap((p) => [p.eq_c3, p.eq_c5, p.eq_top5, p.eq_ew, p.eq_sp500, p.eq_bot5]).filter((v) => v != null && Number.isFinite(v));
       const minV = Math.min(...allVals, 98);
       const maxV = Math.max(...allVals, 102);
       const padV = Math.max(2, (maxV - minV) * 0.12);
@@ -3750,12 +3701,15 @@
       });
 
       const seriesDefs = [
-        { key: 'eq_bot5', color: '#dc2626', width: 1.7, dash: '' },
-        { key: 'eq_sp500', color: '#64748b', width: 1.7, dash: '5 3' },
-        { key: 'eq_ew', color: '#0891b2', width: 1.8, dash: '' },
-        { key: 'eq_top5', color: '#1d4ed8', width: 2.8, dash: '' },
+        { key: 'eq_bot5', color: '#dc2626', width: 1.5, dash: '' },
+        { key: 'eq_sp500', color: '#64748b', width: 1.6, dash: '5 3' },
+        { key: 'eq_ew', color: '#0891b2', width: 1.6, dash: '' },
+        { key: 'eq_top5', color: '#1d4ed8', width: 2.0, dash: '' },
+        { key: 'eq_c5', color: '#7c3aed', width: 2.6, dash: '' },
+        { key: 'eq_c3', color: '#059669', width: 2.8, dash: '' },
       ];
       seriesDefs.forEach(({ key, color, width, dash }) => {
+        if (pts.some((p) => p[key] == null)) return;
         const pl = document.createElementNS(ns, 'polyline');
         pl.setAttribute('fill', 'none');
         pl.setAttribute('stroke', color);
@@ -3797,6 +3751,8 @@
           tt.appendChild(d);
         };
         addLine(`${w.wk} (${w.buy_dt} → ${w.settle_dt})`, true);
+        if (w.eq_c3 != null) addLine(`C3 국채대피: ${w.eq_c3} (${w.r_c3_net >= 0 ? '+' : ''}${w.r_c3_net}%, ${w.c3_mode === 'IEF' ? '국채 IEF' : 'TOP5'})`);
+        if (w.eq_c5 != null) addLine(`C5 예금대피: ${w.eq_c5} (${w.r_c5_net >= 0 ? '+' : ''}${w.r_c5_net}%, ${w.c5_mode === 'CASH' ? '예금 IRX' : 'TOP5'})`);
         addLine(`TOP5: ${w.eq_top5} (${w.r_top5_net >= 0 ? '+' : ''}${w.r_top5_net}%, 비용 -${w.cost}%)`);
         addLine(`S&P500: ${w.eq_sp500} · 21종평균: ${w.eq_ew} · BOT5: ${w.eq_bot5}`);
         if (w.buys?.length) addLine(`+매수: ${w.buys.map(shortNm).join(', ')}`);
@@ -3849,6 +3805,23 @@
         dSub.style.color = 'var(--muted)';
         dSub.textContent = `${w.buy_dt} → ${w.settle_dt}`;
         tdWk.append(bWk, dSub);
+        if (w.c3_mode === 'IEF' || w.c5_mode === 'CASH') {
+          const modeWrap = document.createElement('div');
+          modeWrap.style.marginTop = '3px';
+          if (w.c3_mode === 'IEF') {
+            const p3 = document.createElement('span');
+            p3.className = 'trade-pill trade-safe-bond';
+            p3.textContent = 'C3:국채';
+            modeWrap.appendChild(p3);
+          }
+          if (w.c5_mode === 'CASH') {
+            const p5 = document.createElement('span');
+            p5.className = 'trade-pill trade-safe-cash';
+            p5.textContent = 'C5:예금';
+            modeWrap.appendChild(p5);
+          }
+          tdWk.appendChild(modeWrap);
+        }
 
         const tdBuy = mkTags(w.buys, 'trade-buy', '+');
         const tdSell = mkTags(w.sells, 'trade-sell', '-');
@@ -3866,7 +3839,7 @@
         tdRet.append(rSp, cSp);
 
         const tdEq = document.createElement('td');
-        tdEq.textContent = `${w.eq_top5} / ${w.eq_sp500}`;
+        tdEq.textContent = `${w.eq_c3 ?? '-'} / ${w.eq_c5 ?? '-'} / ${w.eq_top5}`;
 
         tr.append(tdWk, tdBuy, tdSell, tdHold, tdRet, tdEq);
         tbody.appendChild(tr);
@@ -4020,16 +3993,6 @@
         renderMiniGrid();
       });
     });
-
-    const newsPinsToggleBtn = document.getElementById('toggle-news-pins');
-    if (newsPinsToggleBtn) {
-      newsPinsToggleBtn.addEventListener('click', () => {
-        state.showNewsPins = !state.showNewsPins;
-        newsPinsToggleBtn.classList.toggle('active', state.showNewsPins);
-        newsPinsToggleBtn.setAttribute('aria-pressed', state.showNewsPins ? 'true' : 'false');
-        renderFeatured();
-      });
-    }
 
     const tmSlider = document.getElementById('timemachine-slider');
     const tmPrev = document.getElementById('tm-prev');
