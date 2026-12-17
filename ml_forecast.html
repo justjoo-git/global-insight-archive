@@ -2442,6 +2442,11 @@
       const ySpan2 = Math.max(1e-6, yMax - yMin);
       yMin -= ySpan2 * 0.08;
       yMax += ySpan2 * 0.10;
+      const tickLabels = [yMin, (yMin + yMax) / 2, yMax].map((v) => fmtPrice(v, target.ticker));
+      const maxTickChars = Math.max(...tickLabels.map((s) => String(s).length));
+      pad.l = large
+        ? Math.max(60, Math.ceil(maxTickChars * 7.2) + 14)
+        : Math.max(46, Math.ceil(maxTickChars * 5.8) + 12);
       const totalSteps = (nHist - 1) + 60;
       const plotW = W - pad.l - pad.r;
       const plotH = H - pad.t - pad.b;
@@ -2471,12 +2476,10 @@
           x1: pad.l, x2: W - pad.r, y1: yy, y2: yy,
           stroke: '#e5e9f0', 'stroke-width': 1, 'stroke-dasharray': '2 3'
         }));
-        if (large || i === 0 || i === gridTicks) {
-          svg.appendChild(svgEl('text', {
-            x: pad.l - 6, y: yy + 3,
-            'text-anchor': 'end', 'font-size': large ? 11 : 9, fill: '#64748b'
-          }, fmtPrice(yVal, target.ticker)));
-        }
+        svg.appendChild(svgEl('text', {
+          x: pad.l - 6, y: yy + 3,
+          'text-anchor': 'end', 'font-size': large ? 11 : 9, fill: '#64748b'
+        }, fmtPrice(yVal, target.ticker)));
       }
 
       const plotGroup = svgEl('g', { 'clip-path': `url(#${clipId})` });
