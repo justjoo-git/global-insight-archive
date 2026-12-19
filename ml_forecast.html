@@ -1538,7 +1538,7 @@
       <div class="pf-kpi-grid" id="pf-kpi-grid"></div>
       <div class="pf-chart-wrap" id="pf-chart-wrap">
         <div class="pf-legend">
-          <span class="pf-legend-item"><i class="pf-dot" style="background:#059669;"></i>C3 레짐→국채(IEF)</span>
+          <span class="pf-legend-item"><i class="pf-dot" style="background:#059669;"></i>C3 현실형 (0/30/50% 국채)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#7c3aed;"></i>C5 시장폭→예금(IRX)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#1d4ed8;"></i>AI TOP 5 (수수료 차감)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#0891b2;"></i>주식·섹터 21종 평균</span>
@@ -3808,7 +3808,7 @@
       kpiGrid.replaceChildren();
       const s = pf.summary || {};
       const cardDefs = [
-        { key: 'c3', title: 'C3 레짐→국채 IEF', cls: 'pf-c3', note: `승률 ${s.c3?.win_rate_pct ?? '-'}% · 국채대피 ${s.c3?.safe_pct ?? '-'}% · 비용 -${s.c3?.total_cost_pct ?? '-'}%` },
+        { key: 'c3', title: 'C3 현실형 (0/30/50%)', cls: 'pf-c3', note: `승률 ${s.c3?.win_rate_pct ?? '-'}% · 방어 ${s.c3?.safe_pct ?? '-'}% · 비용 -${s.c3?.total_cost_pct ?? '-'}%` },
         { key: 'c5', title: 'C5 시장폭→예금', cls: 'pf-c5', note: `승률 ${s.c5?.win_rate_pct ?? '-'}% · 예금대피 ${s.c5?.safe_pct ?? '-'}% · 비용 -${s.c5?.total_cost_pct ?? '-'}%` },
         { key: 'top5', title: 'AI TOP 5 (순수익)', cls: 'pf-top5', note: `승률 ${s.top5?.win_rate_pct ?? '-'}% · 총비용 -${pf.total_cost_pct}%` },
         { key: 'ew', title: '주식·섹터 21종 평균', cls: '', note: `승률 ${s.ew?.win_rate_pct ?? '-'}% · 동일비중` },
@@ -3948,7 +3948,10 @@
           tt.appendChild(d);
         };
         addLine(`${w.wk} (${w.buy_dt} → ${w.settle_dt})`, true);
-        if (w.eq_c3 != null) addLine(`C3 국채대피: ${w.eq_c3} (${w.r_c3_net >= 0 ? '+' : ''}${w.r_c3_net}%, ${w.c3_mode === 'IEF' ? '국채 IEF' : 'TOP5'})`);
+        if (w.eq_c3 != null) {
+          const c3ModeLabel = w.c3_mode === 'IEF50' ? '국채50%+Top5' : (w.c3_mode === 'IEF30' ? '국채30%+Top5' : (w.c3_mode === 'IEF' ? '국채 IEF' : 'TOP5 100%'));
+          addLine(`C3 현실형: ${w.eq_c3} (${w.r_c3_net >= 0 ? '+' : ''}${w.r_c3_net}%, ${c3ModeLabel})`);
+        }
         if (w.eq_c5 != null) addLine(`C5 예금대피: ${w.eq_c5} (${w.r_c5_net >= 0 ? '+' : ''}${w.r_c5_net}%, ${w.c5_mode === 'CASH' ? '예금 IRX' : 'TOP5'})`);
         addLine(`TOP5: ${w.eq_top5} (${w.r_top5_net >= 0 ? '+' : ''}${w.r_top5_net}%, 비용 -${w.cost}%)`);
         addLine(`S&P500: ${w.eq_sp500} · 21종평균: ${w.eq_ew} · BOT5: ${w.eq_bot5}`);
@@ -4002,13 +4005,14 @@
         dSub.style.color = 'var(--muted)';
         dSub.textContent = `${w.buy_dt} → ${w.settle_dt}`;
         tdWk.append(bWk, dSub);
-        if (w.c3_mode === 'IEF' || w.c5_mode === 'CASH') {
+        const isC3Safe = Boolean(w.c3_mode && w.c3_mode.startsWith('IEF'));
+        if (isC3Safe || w.c5_mode === 'CASH') {
           const modeWrap = document.createElement('div');
           modeWrap.style.marginTop = '3px';
-          if (w.c3_mode === 'IEF') {
+          if (isC3Safe) {
             const p3 = document.createElement('span');
             p3.className = 'trade-pill trade-safe-bond';
-            p3.textContent = 'C3:국채';
+            p3.textContent = w.c3_mode === 'IEF50' ? 'C3:국채50%' : (w.c3_mode === 'IEF30' ? 'C3:국채30%' : 'C3:국채');
             modeWrap.appendChild(p3);
           }
           if (w.c5_mode === 'CASH') {
@@ -4292,8 +4296,7 @@
             return { txt: `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`, cls: n >= 0 ? 'daily-brief-pos' : 'daily-brief-neg' };
           };
           const rows = [
-            ['C3 채권대피', pf.c3],
-            ['C5 현금대피', pf.c5],
+            ['C3 현실형', pf.c3],
             ['Top 5', pf.top5],
             ['S&P 500', pf.sp500],
           ];
@@ -4315,9 +4318,17 @@
           });
           if (rebalEl) {
             const lines = [];
-            if (pf.c3?.live) lines.push(`실시간 게이트: C3 ${pf.c3.live} · C5 ${pf.c5?.live || '-'}`);
+            if (pf.c3?.live) lines.push(`오늘 실시간 C3 권장: ${pf.c3.live}`);
+            if (b.market_temp?.safe_score != null) {
+              lines.push(`시장 온도계: ${b.market_temp.safe_score}점/100 → ${b.market_temp.safe_band || ''}`);
+            }
             if (pf.top5?.holdings?.length) {
-              lines.push(`최신 확정(${pf.top5.wk || ''}): ${pf.top5.holdings.join(', ')} (각 20%)`);
+              const safeP = pf.c3?.safe_pct != null ? pf.c3.safe_pct : 0;
+              const eqP = Math.round((100 - safeP) / pf.top5.holdings.length);
+              const holdDesc = safeP > 0
+                ? `IEF 국채 ${safeP}% + ${pf.top5.holdings.join(', ')} (각 ${eqP}%)`
+                : `${pf.top5.holdings.join(', ')} (각 ${eqP}%)`;
+              lines.push(`C3 보유 비중(${pf.top5.wk || ''}): ${holdDesc}`);
             }
             if (pf.top5?.buys?.length || pf.top5?.sells?.length) {
               lines.push(`매수: ${(pf.top5.buys || []).join(', ') || '없음'} / 매도: ${(pf.top5.sells || []).join(', ') || '없음'}`);
