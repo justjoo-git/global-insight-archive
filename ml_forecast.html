@@ -999,6 +999,167 @@
       margin-top: 4px;
     }
 
+    /* Daily Co-Editor Summary Card */
+    details.daily-brief-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    details.daily-brief-card > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      user-select: none;
+      border-bottom: 1px solid transparent;
+    }
+
+    details.daily-brief-card[open] > summary {
+      border-bottom-color: var(--border);
+    }
+
+    details.daily-brief-card > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .daily-brief-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .daily-brief-toggle-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .daily-brief-badge-coeditor {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+
+    .daily-brief-badge-regime {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
+    .daily-brief-badge-regime.neutral {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .daily-brief-badge-regime.bull {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+
+    .daily-brief-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      gap: 18px;
+      padding: 16px 18px 18px;
+      align-items: start;
+    }
+
+    .daily-brief-text p {
+      margin: 0 0 11px;
+      font-size: 0.91rem;
+      line-height: 1.68;
+      color: var(--text);
+    }
+
+    .daily-brief-text p:last-child {
+      margin-bottom: 0;
+    }
+
+    .daily-brief-port {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      padding: 11px 13px;
+    }
+
+    .daily-brief-port-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .daily-brief-port table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-brief-port th,
+    .daily-brief-port td {
+      padding: 4px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .daily-brief-port th:first-child,
+    .daily-brief-port td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    .daily-brief-port tr:last-child td {
+      border-bottom: none;
+    }
+
+    .daily-brief-pos { color: #059669; font-weight: 700; }
+    .daily-brief-neg { color: #dc2626; font-weight: 700; }
+
+    .daily-brief-rebal {
+      margin-top: 9px;
+      font-size: 0.79rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .daily-brief-chart-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .daily-brief-chart-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+
+    .daily-brief-chart-cap {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    @media (max-width: 960px) {
+      .daily-brief-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 680px) {
       body { padding: 12px 10px 36px; }
       header.page-header { padding: 13px 12px; gap: 10px; }
@@ -1248,6 +1409,39 @@
     </header>
 
     <div class="alert-banner" id="error-banner" hidden></div>
+
+    <details class="panel-card daily-brief-card" id="daily-brief-card" open hidden>
+      <summary>
+        <div class="daily-brief-title">
+          <span>💬 오늘의 ML 데일리 요약</span>
+          <span class="badge daily-brief-badge-coeditor" id="daily-brief-author">공동 편집장 브리핑</span>
+          <span class="badge daily-brief-badge-regime" id="daily-brief-regime">-</span>
+          <span class="meta-line" id="daily-brief-date">-</span>
+        </div>
+        <span class="daily-brief-toggle-hint">접기 / 펼치기 ▾</span>
+      </summary>
+      <div class="daily-brief-grid">
+        <div>
+          <div class="daily-brief-text" id="daily-brief-text"></div>
+          <div class="daily-brief-port" id="daily-brief-port" hidden>
+            <div class="daily-brief-port-title" id="daily-brief-port-title">가상 포트폴리오 수익률</div>
+            <table>
+              <thead>
+                <tr><th>전략</th><th>전체</th><th>월간</th><th>3개월</th></tr>
+              </thead>
+              <tbody id="daily-brief-port-body"></tbody>
+            </table>
+            <div class="daily-brief-rebal" id="daily-brief-rebal"></div>
+          </div>
+        </div>
+        <div class="daily-brief-chart-wrap">
+          <a id="daily-brief-chart-link" href="./data/ml_daily_summary.png" target="_blank" rel="noopener noreferrer">
+            <img id="daily-brief-chart-img" src="./data/ml_daily_summary.png" alt="ML 시장 전망 및 가상 포트폴리오 6-패널 요약 차트" loading="lazy">
+          </a>
+          <div class="daily-brief-chart-cap">차트를 클릭하면 원본 크기로 크게 볼 수 있습니다. (추가 API 비용 0원 · 정보 제공 목적)</div>
+        </div>
+      </div>
+    </details>
 
     <section class="kpi-grid" aria-label="주요 성능 요약">
       <article class="kpi-card">
@@ -4040,7 +4234,114 @@
       });
     }
 
+    async function loadDailyBrief() {
+      const card = document.getElementById('daily-brief-card');
+      if (!card) return;
+      try {
+        const ts = Date.now();
+        const res = await fetch(`./data/daily_ml_brief.json?t=${ts}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const b = await res.json();
+        if (!b || !b.brief_text) return;
+
+        const authorEl = document.getElementById('daily-brief-author');
+        if (authorEl) authorEl.textContent = b.author || '공동 편집장 브리핑';
+
+        const regimeEl = document.getElementById('daily-brief-regime');
+        if (regimeEl) {
+          const rText = b.regime_text || '';
+          regimeEl.textContent = `${b.regime_emoji ? b.regime_emoji + ' ' : ''}${rText}`;
+          regimeEl.classList.remove('neutral', 'bull');
+          if (rText.includes('중립') || rText.includes('경계')) regimeEl.classList.add('neutral');
+          else if (rText.includes('위험선호')) regimeEl.classList.add('bull');
+        }
+
+        const dateEl = document.getElementById('daily-brief-date');
+        if (dateEl) {
+          const extra = (b.avg_pred_5d != null && b.breadth_pos_pct != null)
+            ? ` · 5일 평균 ${b.avg_pred_5d >= 0 ? '+' : ''}${Number(b.avg_pred_5d).toFixed(2)}% · 허들상회 ${Number(b.breadth_pos_pct).toFixed(1)}%`
+            : '';
+          dateEl.textContent = `${b.as_of || ''} (${b.generated_at || ''})${extra}`;
+        }
+
+        const textWrap = document.getElementById('daily-brief-text');
+        if (textWrap) {
+          textWrap.innerHTML = '';
+          String(b.brief_text).split(/\n\s*\n/).forEach((para) => {
+            const clean = para.trim();
+            if (!clean) return;
+            const p = document.createElement('p');
+            p.textContent = clean;
+            textWrap.appendChild(p);
+          });
+        }
+
+        const portWrap = document.getElementById('daily-brief-port');
+        const tbody = document.getElementById('daily-brief-port-body');
+        const titleEl = document.getElementById('daily-brief-port-title');
+        const rebalEl = document.getElementById('daily-brief-rebal');
+        if (b.portfolio && portWrap && tbody) {
+          const pf = b.portfolio;
+          if (titleEl) {
+            const refStr = (pf.dt_1m || pf.dt_3m) ? ` (월간 ${pf.dt_1m || '-'}, 3개월 ${pf.dt_3m || '-'} 대비)` : '';
+            titleEl.textContent = `가상 포트폴리오 수익률 · ${pf.period || ''}${refStr}`;
+          }
+          const fmtCell = (v) => {
+            if (v == null || Number.isNaN(Number(v))) return { txt: '-', cls: '' };
+            const n = Number(v);
+            return { txt: `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`, cls: n >= 0 ? 'daily-brief-pos' : 'daily-brief-neg' };
+          };
+          const rows = [
+            ['C3 채권대피', pf.c3],
+            ['C5 현금대피', pf.c5],
+            ['Top 5', pf.top5],
+            ['S&P 500', pf.sp500],
+          ];
+          tbody.innerHTML = '';
+          rows.forEach(([label, obj]) => {
+            if (!obj) return;
+            const tr = document.createElement('tr');
+            const td0 = document.createElement('td');
+            td0.textContent = label;
+            tr.appendChild(td0);
+            ['total', 'm1', 'm3'].forEach((k) => {
+              const td = document.createElement('td');
+              const c = fmtCell(obj[k]);
+              td.textContent = c.txt;
+              if (c.cls) td.className = c.cls;
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          if (rebalEl) {
+            const lines = [];
+            if (pf.c3?.live) lines.push(`실시간 게이트: C3 ${pf.c3.live} · C5 ${pf.c5?.live || '-'}`);
+            if (pf.top5?.holdings?.length) {
+              lines.push(`최신 확정(${pf.top5.wk || ''}): ${pf.top5.holdings.join(', ')} (각 20%)`);
+            }
+            if (pf.top5?.buys?.length || pf.top5?.sells?.length) {
+              lines.push(`매수: ${(pf.top5.buys || []).join(', ') || '없음'} / 매도: ${(pf.top5.sells || []).join(', ') || '없음'}`);
+            }
+            rebalEl.textContent = lines.join('\n');
+            rebalEl.style.whiteSpace = 'pre-line';
+          }
+          portWrap.hidden = false;
+        }
+
+        const chartUrl = `./data/ml_daily_summary.png?t=${ts}`;
+        const imgEl = document.getElementById('daily-brief-chart-img');
+        const linkEl = document.getElementById('daily-brief-chart-link');
+        if (imgEl) imgEl.src = chartUrl;
+        if (linkEl) linkEl.href = chartUrl;
+
+        card.hidden = false;
+      } catch (_err) {
+        // Non-blocking: leave card hidden if daily brief JSON is absent
+      }
+    }
+
     loadData();
+    loadDailyBrief();
   </script>
 </body>
 </html>
