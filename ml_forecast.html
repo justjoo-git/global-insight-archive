@@ -1539,7 +1539,7 @@
       <div class="pf-chart-wrap" id="pf-chart-wrap">
         <div class="pf-legend">
           <span class="pf-legend-item"><i class="pf-dot" style="background:#059669;"></i>C3 현실형 (0/30/50% 국채)</span>
-          <span class="pf-legend-item"><i class="pf-dot" style="background:#7c3aed;"></i>C5 시장폭→예금(IRX)</span>
+          <span class="pf-legend-item"><i class="pf-dot" style="background:#7c3aed;"></i>C5 현실형 (0/30/50% 예금)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#1d4ed8;"></i>AI TOP 5 (수수료 차감)</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#0891b2;"></i>주식·섹터 21종 평균</span>
           <span class="pf-legend-item"><i class="pf-dot" style="background:#64748b;"></i>S&amp;P 500 (^GSPC)</span>
@@ -3809,7 +3809,7 @@
       const s = pf.summary || {};
       const cardDefs = [
         { key: 'c3', title: 'C3 현실형 (0/30/50%)', cls: 'pf-c3', note: `승률 ${s.c3?.win_rate_pct ?? '-'}% · 방어 ${s.c3?.safe_pct ?? '-'}% · 비용 -${s.c3?.total_cost_pct ?? '-'}%` },
-        { key: 'c5', title: 'C5 시장폭→예금', cls: 'pf-c5', note: `승률 ${s.c5?.win_rate_pct ?? '-'}% · 예금대피 ${s.c5?.safe_pct ?? '-'}% · 비용 -${s.c5?.total_cost_pct ?? '-'}%` },
+        { key: 'c5', title: 'C5 현실형 (0/30/50%)', cls: 'pf-c5', note: `승률 ${s.c5?.win_rate_pct ?? '-'}% · 방어 ${s.c5?.safe_pct ?? '-'}% · 비용 -${s.c5?.total_cost_pct ?? '-'}%` },
         { key: 'top5', title: 'AI TOP 5 (순수익)', cls: 'pf-top5', note: `승률 ${s.top5?.win_rate_pct ?? '-'}% · 총비용 -${pf.total_cost_pct}%` },
         { key: 'ew', title: '주식·섹터 21종 평균', cls: '', note: `승률 ${s.ew?.win_rate_pct ?? '-'}% · 동일비중` },
         { key: 'sp500', title: 'S&P 500 (^GSPC)', cls: '', note: `승률 ${s.sp500?.win_rate_pct ?? '-'}% · 단순보유` },
@@ -3952,7 +3952,10 @@
           const c3ModeLabel = w.c3_mode === 'IEF50' ? '국채50%+Top5' : (w.c3_mode === 'IEF30' ? '국채30%+Top5' : (w.c3_mode === 'IEF' ? '국채 IEF' : 'TOP5 100%'));
           addLine(`C3 현실형: ${w.eq_c3} (${w.r_c3_net >= 0 ? '+' : ''}${w.r_c3_net}%, ${c3ModeLabel})`);
         }
-        if (w.eq_c5 != null) addLine(`C5 예금대피: ${w.eq_c5} (${w.r_c5_net >= 0 ? '+' : ''}${w.r_c5_net}%, ${w.c5_mode === 'CASH' ? '예금 IRX' : 'TOP5'})`);
+        if (w.eq_c5 != null) {
+          const c5ModeLabel = w.c5_mode === 'CASH50' ? '예금50%+Top5' : (w.c5_mode === 'CASH30' ? '예금30%+Top5' : (w.c5_mode === 'CASH' ? '예금 IRX' : 'TOP5 100%'));
+          addLine(`C5 현실형: ${w.eq_c5} (${w.r_c5_net >= 0 ? '+' : ''}${w.r_c5_net}%, ${c5ModeLabel})`);
+        }
         addLine(`TOP5: ${w.eq_top5} (${w.r_top5_net >= 0 ? '+' : ''}${w.r_top5_net}%, 비용 -${w.cost}%)`);
         addLine(`S&P500: ${w.eq_sp500} · 21종평균: ${w.eq_ew} · BOT5: ${w.eq_bot5}`);
         if (w.buys?.length) addLine(`+매수: ${w.buys.map(shortNm).join(', ')}`);
@@ -4006,7 +4009,8 @@
         dSub.textContent = `${w.buy_dt} → ${w.settle_dt}`;
         tdWk.append(bWk, dSub);
         const isC3Safe = Boolean(w.c3_mode && w.c3_mode.startsWith('IEF'));
-        if (isC3Safe || w.c5_mode === 'CASH') {
+        const isC5Safe = Boolean(w.c5_mode && w.c5_mode.startsWith('CASH'));
+        if (isC3Safe || isC5Safe) {
           const modeWrap = document.createElement('div');
           modeWrap.style.marginTop = '3px';
           if (isC3Safe) {
@@ -4015,10 +4019,10 @@
             p3.textContent = w.c3_mode === 'IEF50' ? 'C3:국채50%' : (w.c3_mode === 'IEF30' ? 'C3:국채30%' : 'C3:국채');
             modeWrap.appendChild(p3);
           }
-          if (w.c5_mode === 'CASH') {
+          if (isC5Safe) {
             const p5 = document.createElement('span');
             p5.className = 'trade-pill trade-safe-cash';
-            p5.textContent = 'C5:예금';
+            p5.textContent = w.c5_mode === 'CASH50' ? 'C5:예금50%' : (w.c5_mode === 'CASH30' ? 'C5:예금30%' : 'C5:예금');
             modeWrap.appendChild(p5);
           }
           tdWk.appendChild(modeWrap);
